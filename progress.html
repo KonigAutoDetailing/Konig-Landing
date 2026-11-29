@@ -602,6 +602,7 @@
           <a href="/print-qr.html" target="_blank" class="act-btn act-qr">🖨️ Print QR</a>
         </div>
         <button class="btn-promo" onclick="openPromo()">🎟️ Kode Referral & Promo</button>
+        <button class="btn-promo" style="background:rgba(99,102,241,.15);border-color:rgba(99,102,241,.4);color:#a5b4fc;margin-top:6px" onclick="openHolidayModal()">🗓️ Kelola Hari Libur</button>
         <button class="btn-logout" onclick="adminLogout()">Logout</button>
         <button type="button" id="btnCleanupNames" onclick="cleanupCustomerNames()" style="display:none;margin-top:6px;width:100%;background:transparent;color:#f59e0b;border:1px solid rgba(245,158,11,.4);font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;padding:8px;cursor:pointer">🧹 Cleanup Nama Customer</button>
       </div>
@@ -990,6 +991,15 @@
       <input type="text" id="reminderNote" placeholder="Contoh: Pulang dari LN bulan Januari" style="font-size:14px"/>
     </div>
     <button class="btn-save" onclick="saveReminder()" style="margin-bottom:0">Simpan Reminder →</button>
+  </div>
+</div>
+
+<!-- Modal Hari Libur -->
+<div class="modal-overlay" id="modalHoliday">
+  <div class="modal-box" style="max-width:420px;padding:24px 24px 20px">
+    <button class="modal-close" onclick="closeModal('modalHoliday')">×</button>
+    <div class="modal-title" style="margin-bottom:20px">🗓️ KELOLA HARI LIBUR</div>
+    <div id="holidayModalBody"></div>
   </div>
 </div>
 
@@ -1840,6 +1850,93 @@ window.adminLogout = function() {
   showScreen('screenEnter');
 }
 
+// ── HOLIDAYS ──
+window._holidays = new Set(); // set of 'YYYY-MM-DD' strings
+
+async function loadHolidays() {
+  try {
+    const { doc, getDoc } = window._fbFns;
+    const snap = await getDoc(doc(window._db, 'konig_config', 'holidays'));
+    if (snap.exists()) {
+      const arr = snap.data().dates || [];
+      window._holidays = new Set(arr);
+    }
+  } catch(e) {}
+}
+
+// Hitung hari kerja (exclude Minggu & hari libur) antara startDate dan now
+function countWorkingDays(startDate) {
+  const holidays = window._holidays || new Set();
+  let count = 0;
+  const start = new Date(startDate);
+  start.setHours(0,0,0,0);
+  const now = new Date();
+  now.setHours(0,0,0,0);
+  for (let d = new Date(start); d <= now; d.setDate(d.getDate()+1)) {
+    if (d.getDay() === 0) continue; // Minggu
+    const key = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    if (holidays.has(key)) continue; // Hari libur
+    count++;
+  }
+  return count;
+}
+
+// Buka modal kelola hari libur
+window.openHolidayModal = function() {
+  const holidays = [...(window._holidays||new Set())].sort();
+  const listHtml = holidays.length
+    ? holidays.map(d => {
+        const dt = new Date(d+'T00:00:00');
+        const lbl = dt.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+        return `<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid #1e293b">
+          <span style="font-size:.85rem">${lbl}</span>
+          <button onclick="removeHoliday('${d}')" style="background:transparent;border:none;color:#f87171;cursor:pointer;font-size:1rem">✕</button>
+        </div>`;
+      }).join('')
+    : '<div style="color:#64748b;font-size:.82rem;padding:8px 0">Belum ada hari libur yang ditandai.</div>';
+
+  // Cari min date = hari ini
+  const today = new Date();
+  const minDate = today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+
+  document.getElementById('holidayModalBody').innerHTML = `
+    <div style="margin-bottom:14px">
+      <label style="font-size:.82rem;color:#94a3b8;display:block;margin-bottom:6px">Tambah hari libur:</label>
+      <div style="display:flex;gap:8px">
+        <input id="_hol_date" type="date" style="flex:1;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:7px 10px;font-size:.88rem">
+        <input id="_hol_name" type="text" placeholder="Keterangan (opsional)" style="flex:2;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:7px 10px;font-size:.88rem">
+        <button onclick="addHoliday()" style="background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:7px 14px;cursor:pointer;font-weight:700;white-space:nowrap">+ Tambah</button>
+      </div>
+    </div>
+    <div style="font-size:.8rem;color:#94a3b8;margin-bottom:8px">Daftar hari libur:</div>
+    <div id="_hol_list">${listHtml}</div>`;
+  openModal('modalHoliday');
+};
+
+window.addHoliday = async function() {
+  const val = document.getElementById('_hol_date').value;
+  if (!val) { alert('Pilih tanggal dulu'); return; }
+  if (window._holidays.has(val)) { alert('Tanggal ini sudah ada'); return; }
+  window._holidays.add(val);
+  await saveHolidays();
+  window.openHolidayModal(); // refresh modal
+  renderJobList();
+};
+
+window.removeHoliday = async function(dateStr) {
+  window._holidays.delete(dateStr);
+  await saveHolidays();
+  window.openHolidayModal();
+  renderJobList();
+};
+
+async function saveHolidays() {
+  try {
+    const { doc, setDoc } = window._fbFns;
+    await setDoc(doc(window._db, 'konig_config', 'holidays'), { dates: [...window._holidays].sort() });
+  } catch(e) { alert('Gagal simpan: ' + e.message); }
+}
+
 // ── LOAD JOBS ──
 window.loadJobs = async function() {
   const { collection, getDocs, query, orderBy } = window._fbFns;
@@ -1860,6 +1957,7 @@ window.loadJobs = async function() {
   if (window.autoCloseWashJobs) await window.autoCloseWashJobs(jobs);
 
   window._allJobs = jobs;
+  await loadHolidays();
 
   // Build WA → newest job code map (untuk canonical QR di job cards lama)
   (function buildWaNewestMap() {
@@ -2260,13 +2358,12 @@ function jobCardHtml(j) {
             if (scheduled) { const tgl = scheduled.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}); const jam = scheduled.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'}); return `<div class="job-date" style="color:#a78bfa">🗓️ Jadwal Masuk: ${tgl} · ${jam}</div><div class="job-date" style="color:#94a3b8">⏳ Menunggu check-in</div>`; }
             return `<div class="job-date" style="color:#94a3b8">⏳ Menunggu check-in (tanggal belum ditentukan)</div>`;
           }
-          // Job sudah check-in atau job biasa: hitung hari dari checkedInAt atau createdAt
-          const scheduled = j.scheduledAt ? new Date(j.scheduledAt) : null;
+          // Job sudah check-in atau job biasa: hitung hari kerja dari checkedInAt atau createdAt
           const inn = toDateObj(j.checkedInAt) || toDateObj(j.createdAt); if(!inn) return '';
-          const now = Date.now(); const days = Math.floor((now - inn.getTime()) / 864e5);
+          const days = countWorkingDays(inn);
           const tgl = inn.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'});
           const warn = days >= 5 ? ' style="color:#f97316"' : days >= 3 ? ' style="color:#facc15"' : '';
-          return `<div class="job-date"${warn}>📅 Masuk: ${tgl} · Hari ke-${days + 1}</div>`;
+          return `<div class="job-date"${warn}>📅 Masuk: ${tgl} · Hari ke-${days}</div>`;
         })()}
         ${j._n > 1 || j._vi != null ? `<div class="job-date" style="color:#facc15">🔁 Kunjungan ke-${j._n || (j.visits||[]).length + 1}</div>` : ''}
         ${(j.trackViews||[]).length > 0 ? (()=>{ const views=j.trackViews||[]; const last=new Date(j.trackLastSeen||views.slice(-1)[0].ts).toLocaleDateString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'}); const cutoff=Date.now()-2*3600*1000; const recent=views.filter(v=>new Date(v.ts).getTime()>cutoff).length; const hot=recent>=3; return `<div class="job-date" style="color:${hot?'#f97316':'#34d399'}">${hot?'🔥 Sering Cek':'👁'} Dilihat ${views.length}x${hot?' ('+recent+'x/24jam)':''} · Terakhir ${last}</div>`; })() : ''}
