@@ -2998,13 +2998,48 @@ window.sendWelcomeForJob = function(id) {
 };
 
 window.confirmCheckin = async function(id) {
-  if (!confirm('Konfirmasi kendaraan sudah check-in / masuk workshop untuk job ' + id + '?')) return;
-  const { doc, updateDoc } = window._fbFns;
-  const checkedInAt = new Date().toISOString();
-  await updateDoc(doc(window._db, 'konig_progress', id), { checkedInAt });
   const j = (window._allJobs || []).find(x => x.id === id);
-  if (j) j.checkedInAt = checkedInAt;
-  renderJobs();
+  // Default ke scheduledAt job jika ada, atau sekarang
+  const defaultDt = j && j.scheduledAt
+    ? new Date(j.scheduledAt)
+    : new Date();
+  // Format untuk datetime-local input: "YYYY-MM-DDTHH:MM"
+  const pad = n => String(n).padStart(2, '0');
+  const localStr = defaultDt.getFullYear() + '-' + pad(defaultDt.getMonth()+1) + '-' + pad(defaultDt.getDate())
+    + 'T' + pad(defaultDt.getHours()) + ':' + pad(defaultDt.getMinutes());
+
+  // Buat mini-modal inline
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center';
+  overlay.innerHTML = `
+    <div style="background:#1e1e2e;border:1px solid #7c3aed;border-radius:12px;padding:24px;min-width:300px;color:#e2e8f0;font-family:inherit">
+      <div style="font-weight:700;font-size:1rem;margin-bottom:4px">🚗 Konfirmasi Check-in</div>
+      <div style="font-size:.8rem;color:#94a3b8;margin-bottom:16px">${id}</div>
+      <label style="font-size:.82rem;color:#94a3b8;display:block;margin-bottom:6px">Tanggal & jam masuk kendaraan:</label>
+      <input id="_checkin_dt" type="datetime-local" value="${localStr}"
+        style="width:100%;box-sizing:border-box;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:8px 10px;font-size:.9rem;margin-bottom:16px">
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button id="_checkin_cancel" style="background:#334155;color:#e2e8f0;border:none;border-radius:8px;padding:8px 16px;cursor:pointer;font-size:.85rem">Batal</button>
+        <button id="_checkin_ok" style="background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:8px 16px;cursor:pointer;font-weight:700;font-size:.85rem">✅ Konfirmasi</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  document.getElementById('_checkin_cancel').onclick = () => document.body.removeChild(overlay);
+  document.getElementById('_checkin_ok').onclick = async () => {
+    const val = document.getElementById('_checkin_dt').value;
+    if (!val) { alert('Pilih tanggal & jam dulu'); return; }
+    // Convert local datetime-local string to ISO (Asia/Jakarta = UTC+7)
+    const [datePart, timePart] = val.split('T');
+    const [y, mo, d] = datePart.split('-').map(Number);
+    const [h, mi] = timePart.split(':').map(Number);
+    const local = new Date(y, mo-1, d, h, mi);
+    const checkedInAt = new Date(local.getTime() - (local.getTimezoneOffset() * 60000)).toISOString();
+    document.body.removeChild(overlay);
+    const { doc, updateDoc } = window._fbFns;
+    await updateDoc(doc(window._db, 'konig_progress', id), { checkedInAt });
+    if (j) j.checkedInAt = checkedInAt;
+    renderJobs();
+  };
 };
 
 window.confirmDpPaid = async function(id) {
