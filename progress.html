@@ -1571,7 +1571,7 @@ function renderAllVisitsForCustomer(currentCode, currentData) {
               jobId: j.id,
               service: v.service || j.service,
               createdAt: v.createdAt || v.masuk || j.createdAt,
-              doneAt: v.doneAt || v.updatedAt,
+              doneAt: v.doneAt,
               car: v.car || j.car, color: v.color || j.color, plate: v.plate || j.plate,
               isCurrent: false, isActive: false
             });
@@ -1581,7 +1581,7 @@ function renderAllVisitsForCustomer(currentCode, currentData) {
           jobId: j.id,
           service: j.service,
           createdAt: j.createdAt,
-          doneAt: j.doneAt || j.updatedAt,
+          doneAt: j.doneAt,
           car: j.car, color: j.color, plate: j.plate,
           isCurrent: isCurrent, isActive: isCurrent && !isDone
         });
@@ -1593,7 +1593,7 @@ function renderAllVisitsForCustomer(currentCode, currentData) {
           visitIdx: vi,
           service: v.service || currentData.service,
           createdAt: v.createdAt || v.masuk || currentData.createdAt,
-          doneAt: v.doneAt || v.updatedAt,
+          doneAt: v.doneAt,
           car: v.car || currentData.car,
           color: v.color || currentData.color,
           plate: v.plate || currentData.plate,
