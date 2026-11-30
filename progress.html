@@ -2762,7 +2762,7 @@ function hasAnyWashDiscountVoucher(j, source){
 async function markWashReminder(j, stage, today){
   try { const { doc, updateDoc } = window._fbFns; await updateDoc(doc(window._db, 'konig_progress', j.id), { ['washReminders.' + stage]: today }); } catch(e) {}
 }
-function renderWashSection(list, due, today){
+async function renderWashSection(list, due, today){
   const h = document.createElement('div');
   h.style.cssText = "font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;color:var(--white);margin:22px 0 4px";
   h.textContent = '🔔 REMINDER CUCI & INTERIOR (' + due.length + ')';
@@ -2770,7 +2770,7 @@ function renderWashSection(list, due, today){
   d.textContent = 'Customer Premium Wash / Interior Detailing yang sudah waktunya diingatkan: 2 minggu setelah datang, lalu tiap bulan kalau belum datang lagi.';
   list.appendChild(h); list.appendChild(d);
   if (!due.length) { const e = document.createElement('div'); e.style.cssText='color:var(--muted);font-size:13px;padding:6px 0 4px'; e.textContent = 'Tidak ada reminder hari ini.'; list.appendChild(e); return; }
-  due.forEach(r => {
+  for (const r of due) {
     const j = r.j;
     const box = document.createElement('div');
     box.style.cssText = 'border:1px solid var(--border);border-left:3px solid #f59e0b;padding:14px;margin-bottom:12px';
@@ -2821,7 +2821,7 @@ function renderWashSection(list, due, today){
     row.appendChild(btn); row.appendChild(skip);
     box.appendChild(ta); box.appendChild(row);
     list.appendChild(box);
-  });
+  }
 }
 
 // ── REMINDER CUCI PERTAMA SETELAH COATING (7 hari setelah selesai, 1x) ──
