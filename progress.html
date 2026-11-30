@@ -2792,7 +2792,13 @@ function renderWashSection(list, due, today){
     ta.style.cssText = 'width:100%;background:var(--dark);color:var(--text);border:1px solid var(--border);padding:10px;font:14px/1.5 Barlow,sans-serif;resize:vertical';
     if (r.giveVoucher) {
       const exv = (j.vouchers||[]).find(v => v.source === vSrc && !v.used);
-      if (exv) { r.voucherCode = exv.code; }
+      if (exv) {
+        r.voucherCode = exv.code;
+      } else {
+        // Generate voucher sekarang agar langsung muncul di WA preview
+        const newCode = await generateWashDiscountVoucher(j, today, vSrc);
+        if (newCode) r.voucherCode = newCode;
+      }
     }
     ta.value = washMessage(r);
     const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center';
@@ -2805,19 +2811,11 @@ function renderWashSection(list, due, today){
       btn.href = 'https://wa.me/' + nomor + '?text=' + encodeURIComponent(ta.value);
       ta.oninput = () => { btn.href = 'https://wa.me/' + nomor + '?text=' + encodeURIComponent(ta.value); };
       btn.onclick = async () => {
-        if (r.giveVoucher && !r.voucherCode) {
-          const code = await generateWashDiscountVoucher(j, today, vSrc);
-          if (code) { r.voucherCode = code; ta.value = washMessage(r); btn.href = 'https://wa.me/' + nomor + '?text=' + encodeURIComponent(ta.value); }
-        }
         markWashReminder(j, r.stage, today); done('terkirim');
       };
     }
     const skip = document.createElement('button'); skip.className = 'btn-sm'; skip.textContent = 'Lewati';
     skip.onclick = async () => {
-      if (r.giveVoucher && !r.voucherCode) {
-        const code = await generateWashDiscountVoucher(j, today, vSrc);
-        if (code) { r.voucherCode = code; }
-      }
       markWashReminder(j, r.stage, today); done('dilewati');
     };
     row.appendChild(btn); row.appendChild(skip);
