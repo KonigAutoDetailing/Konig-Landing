@@ -4326,7 +4326,7 @@ window.confirmDone = async function() {
   await _markDoneFirestore(id, !!(wa && msg));
   closeModal('modalDone');
   if (wa && msg) {
-    const phone = wa.replace(/\D/g, '').replace(/^0/, '62');
+    const phone = waNumber(wa);
     window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg), '_blank');
   }
 
