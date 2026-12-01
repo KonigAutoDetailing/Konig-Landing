@@ -3822,7 +3822,7 @@ window.saveJob = async function() {
       await setDoc(doc(window._db, 'konig_progress', code), { ...carry, car, brand, model, color, custTitle, custName, plate, wa, service, note, voucherCode, doneSteps, activeStep, stepTimes, jobSize: jobSizeVal, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...(dpOnly && dpNominal ? { dp: dpNominal } : {}), ...(dpOnly && scheduledAt ? { scheduledAt } : {}), ...(nowDone ? { doneAt: serverTimestamp(), locked: true } : { locked: false }) });
       window._repeatOf = null;
       if (nowDone) justDone = code;
-      else window._welcomeJob = { id: code, car, plate, wa, service, custTitle, custName, voucherCode };
+      else window._welcomeJob = { id: code, car, plate, wa, service, custTitle, custName, voucherCode, ...(dpOnly && dpNominal ? { dp: dpNominal } : {}), ...(dpOnly && scheduledAt ? { scheduledAt } : {}) };
     }
     // ── UPDATE NAMA di semua job lama dengan WA yang sama ──
     if (!editId && wa && custName) {
