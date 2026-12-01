@@ -3043,7 +3043,7 @@ function welcomeMessage(j){
   // DP dulu: belum ada data kendaraan/layanan — pesan konfirmasi booking slot
   if (isDpOnly) {
     const dpAmt = j.dp ? Number(j.dp).toLocaleString('id-ID') : '';
-    const tagihanUrl = location.origin + '/invoice?code=' + encodeURIComponent(j.id) + '&dp=1';
+    const tagihanUrl = location.origin + '/invoice?code=' + encodeURIComponent(j.id || j.code || '') + '&dp=1';
     const schedLine = j.scheduledAt ? '\n\nRencana check-in: ' + new Date(j.scheduledAt).toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'}) + ' pukul ' + new Date(j.scheduledAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'}) : '';
     const dpPayLine = dpAmt ? '\n\nMohon transfer Down Payment sebesar:\n*Rp ' + dpAmt + '*\n\nTagihan DP: ' + tagihanUrl : '';
     return sapaGreet(j) + ',\n\nTerima kasih — slot pengerjaan Anda di KONIG Auto Detailing sudah kami catat.' + schedLine + dpPayLine
