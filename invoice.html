@@ -166,7 +166,7 @@ a.n. PT KONIG MOBIL INDONESIA</div>
     addEventListener('beforeprint', () => { const pg = document.querySelector('.page'); if (pg) pg.style.zoom = ''; });
     addEventListener('afterprint', fit);
     const h = new Date().getHours(); const greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-    const tagihanLink = location.origin + '/invoice?code=' + encodeURIComponent(j.id) + '&dp=1';
+    const tagihanLink = location.origin + '/invoice?code=' + encodeURIComponent(code) + '&dp=1';
     const msgDp = greet + ' ' + nama + ',\n\nTerima kasih telah memesan layanan KONIG Auto Detailing.' + (scheduledStr ? '\n\nJadwal masuk kendaraan Anda: ' + scheduledStr + '.' : '') + '\n\nMohon transfer Down Payment sebesar:\n*Rp ' + dpAmt.toLocaleString('id-ID') + '*\n\nke BCA 7615866016 a.n. PT KONIG MOBIL INDONESIA.\n\nTagihan DP: ' + tagihanLink + '\n\nSetelah DP diterima, slot Anda akan kami konfirmasi. Invoice pelunasan akan dikirimkan setelah pengerjaan selesai.\n\nSalam,\nKONIG Auto Detailing';
     window.__invMsg = msgDp;
     if (new URLSearchParams(location.search).get('embed')) { document.getElementById('bar').style.display = 'none'; return; }
