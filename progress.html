@@ -1798,7 +1798,7 @@ function reminderCard(r, today, isDue) {
     'sudah waktunya untuk perawatan kembali' + (svc ? ' (' + svc + ')' : '') + '.\n\n' +
     'Silakan hubungi kami untuk penjadwalan. Terima kasih atas kepercayaan Anda kepada KONIG 🙏'
   );
-  const waLink = wa ? `https://wa.me/${wa.replace(/\D/g,'')}?text=${waMsg}` : '';
+  const waLink = wa ? `https://wa.me/${waNumber(wa)}?text=${waMsg}` : '';
 
   return `<div style="background:rgba(255,255,255,.03);border:1px solid ${isDue ? '#ef4444' : 'var(--border)'};padding:14px 16px;margin-bottom:10px">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
