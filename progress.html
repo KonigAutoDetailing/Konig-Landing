@@ -3502,18 +3502,17 @@ window.cancelActiveJob = async function(id) {
   if (!j) return;
   const label = (j.custTitle ? j.custTitle + ' ' : '') + (j.custName || '') + ' — ' + (j.car || id);
   const hasHistory = (j.visits||[]).length > 0;
-  if (hasHistory) {
-    if (!confirm('Batalkan booking ' + label + '?\n\nRiwayat kunjungan sebelumnya TETAP tersimpan. Hanya booking aktif ini yang dihapus.')) return;
-    await window.deleteVisit(id, null, true);
-  } else {
-    if (!confirm('Hapus ' + label + ' (kode ' + id + ')?\n\nMobil ini tidak memiliki riwayat — semua data akan terhapus PERMANEN.')) return;
-    try {
-      const { doc, deleteDoc } = window._fbFns;
-      await deleteDoc(doc(window._db, 'konig_progress', id));
-      window._jobsCache && (window._jobsCache = window._jobsCache.filter(j => j.id !== id));
-      loadJobs();
-    } catch(e) { alert('Gagal hapus: ' + e.message); }
-  }
+  const msg = hasHistory
+    ? 'Batalkan booking ' + label + '?\n\nKode QR ' + id + ' akan bebas dipakai lagi.\nRiwayat kunjungan sebelumnya sudah tidak bisa dikembalikan ke sistem ini.'
+    : 'Batalkan booking ' + label + ' (kode ' + id + ')?\n\nSemua data akan terhapus dan kode QR bebas dipakai lagi.';
+  if (!confirm(msg)) return;
+  try {
+    const { doc, deleteDoc } = window._fbFns;
+    // Hapus seluruh document — kode QR jadi available lagi
+    await deleteDoc(doc(window._db, 'konig_progress', id));
+    window._jobsCache && (window._jobsCache = window._jobsCache.filter(x => x.id !== id));
+    loadJobs();
+  } catch(e) { alert('Gagal batalkan: ' + e.message); }
 };
 
 window.deleteJob = async function(){
