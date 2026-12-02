@@ -2382,6 +2382,7 @@ function jobCardHtml(j) {
           ${isDone ? (j.invoice ? `<a class="btn-sm btn-inv" href="/invoice?code=${j.id}&a=1" target="_blank">📄 Invoice</a><button class="btn-sm btn-inv" onclick="openInvoiceFor('${j.id}')">✏️ Edit Invoice</button>` : `<button class="btn-sm btn-inv" onclick="openInvoiceFor('${j.id}')">📄 Buat Invoice</button>`) : (j.dp && !j.invoice ? `${j.dpPaid ? `<span class="lock-note" style="color:#4ade80">✅ DP Lunas</span>` : `<button class="btn-sm" style="background:#15803d;color:#fff" onclick="confirmDpPaid('${j.id}')">✅ DP Diterima</button>`}<a class="btn-sm btn-inv" href="/invoice?code=${j.id}&dp=1&a=1" target="_blank">💰 Tagihan DP</a>` : (j.invoice && j.invoice.pay === 'dp' ? `<a class="btn-sm btn-inv" href="/invoice?code=${j.id}&a=1" target="_blank">📄 Invoice DP</a><button class="btn-sm btn-inv" onclick="openInvoiceFor('${j.id}')">✏️ Edit Invoice DP</button>` : `<button class="btn-sm btn-inv" onclick="openInvoiceFor('${j.id}')">💰 Invoice DP</button>`))}
           ${isDone ? lunasBtn(j) : ''}
           ${!isDone ? `<button class="btn-sm btn-done" onclick="markDone('${j.id}')">✅ Selesai</button>` : ''}
+          ${!isDone ? `<button class="btn-sm" style="color:#f87171;border-color:rgba(248,113,113,.4)" onclick="cancelActiveJob('${j.id}')">🗑️ Batalkan</button>` : ''}
           ${isDone ? `<button class="btn-sm" style="color:#f87171" onclick="deleteVisit('${j.id}', null)">🗑️ Hapus kunjungan</button>` : ''}
           ${isDone ? `<button class="btn-sm" style="background:${j.locked?'rgba(74,222,128,.12)':'rgba(248,113,113,.12)'};color:${j.locked?'#4ade80':'#f87171'};border:1px solid ${j.locked?'rgba(74,222,128,.4)':'rgba(248,113,113,.4)'}" onclick="toggleCodeLock('${j.id}', ${!!j.locked})">${j.locked ? '🔓 Unlock Kode' : '🔒 Lock Kode'}</button>` : ''}
           <button class="btn-sm" style="background:#7B2FBE;color:#fff" onclick="openReminderModal('${j.id}')">⏰ Reminder</button>
@@ -3494,6 +3495,25 @@ window.toggleReviewed = async function(){
     setReviewedBtn(on);
   } catch(e) { alert('Gagal menyimpan: ' + e.message); }
   b.disabled = false;
+};
+
+window.cancelActiveJob = async function(id) {
+  const j = (window._allJobs||[]).find(x => x.id === id);
+  if (!j) return;
+  const label = (j.custTitle ? j.custTitle + ' ' : '') + (j.custName || '') + ' — ' + (j.car || id);
+  const hasHistory = (j.visits||[]).length > 0;
+  if (hasHistory) {
+    if (!confirm('Batalkan booking ' + label + '?\n\nRiwayat kunjungan sebelumnya TETAP tersimpan. Hanya booking aktif ini yang dihapus.')) return;
+    await window.deleteVisit(id, null, true);
+  } else {
+    if (!confirm('Hapus ' + label + ' (kode ' + id + ')?\n\nMobil ini tidak memiliki riwayat — semua data akan terhapus PERMANEN.')) return;
+    try {
+      const { doc, deleteDoc } = window._fbFns;
+      await deleteDoc(doc(window._db, 'konig_progress', id));
+      window._jobsCache && (window._jobsCache = window._jobsCache.filter(j => j.id !== id));
+      loadJobs();
+    } catch(e) { alert('Gagal hapus: ' + e.message); }
+  }
 };
 
 window.deleteJob = async function(){
