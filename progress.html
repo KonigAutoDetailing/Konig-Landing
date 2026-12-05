@@ -4532,7 +4532,7 @@ const DESC_MAP = window.KONIG_DESC_MAP || {
   'Maintenance Wash': 'Layanan cuci maintenance berkala khusus untuk kendaraan yang telah ter-coating di KONIG. Menggunakan shampoo pH-neutral aman coating untuk menjaga performa lapisan coating.',
 };
 const INV_DESC = sv => DESC_MAP[sv] || '';
-const INV_SIZED = sv => /Coating —|Polish/i.test(sv) && !/Window/i.test(sv);
+const INV_SIZED = sv => (/Coating —|Polish/i.test(sv) || /Sonax Ceramic Coating Vinyl \+ PPF/i.test(sv)) && !/Window/i.test(sv);
 function rupiahNum(v){ return parseInt(String(v||'').replace(/[^0-9]/g,'')) || 0; }
 function fmtRp(n){ return n.toLocaleString('id-ID'); }
 window.invNum = function(el){ const n = rupiahNum(el.value); el.value = n ? fmtRp(n) : ''; };
@@ -4554,7 +4554,7 @@ function lastPrice(produk){
 function invItemHtml(it){
   const meta = encodeURIComponent(JSON.stringify({ bonus: it.bonus || null, voucherCode: it.voucherCode || null, redeem: it.redeem || null }));
   return `<div class="inv-item${it.bonus ? ' is-bonus' : ''}${it.redeem ? ' is-redeem' : ''}" data-meta="${meta}"><button type="button" class="del" onclick="this.parentNode.remove();invCalc()">×</button>
-    <small>PRODUK</small><input class="i-produk" value="${(it.produk||'').replace(/"/g,'&quot;')}" data-base="${(it.base||'').replace(/"/g,'&quot;')}" list="invLayananList" oninput="invProdukChanged(this);invCalc()" autocomplete="off">
+    <small>PRODUK</small><input class="i-produk" value="${(it.produk||'').replace(/"/g,'&quot;')}" data-base="${(it.base||'').replace(/"/g,'&quot;')}" list="invLayananList" oninput="invProdukChanged(this);invCalc()" onchange="invProdukChanged(this);invCalc()" onblur="invProdukChanged(this);invCalc()" autocomplete="off">
     <datalist id="invLayananList">${(typeof LAYANAN_LIST !== 'undefined' ? LAYANAN_LIST : []).map(s => `<option value="${s.replace(/"/g,'&quot;')}">`).join('')}</datalist>
     <small>DESKRIPSI</small><textarea class="i-desc" rows="2">${(it.desc||'').replace(/</g,'&lt;')}</textarea>
     <div class="row"><div><small>QTY</small><input class="i-qty" inputmode="numeric" value="${it.qty||1}" oninput="invCalc()"></div>
@@ -4740,6 +4740,27 @@ window.openInvoice = function(id, d, fromDone){
     else { const pr = findPromo(d.voucherCode); if (promoUsable(pr)) applyPromoToInvoice(pr); } }
   renderVoucherBox(d);
   openModal('modalInvoice');
+  // Safari: datalist selection kadang tidak trigger 'input' event
+  // Gunakan event delegation di container + polling saat focus
+  setTimeout(() => {
+    const box = document.getElementById('invItems');
+    if (box && !box._produkDelegated) {
+      box._produkDelegated = true;
+      box.addEventListener('focusin', e => {
+        if (!e.target.classList.contains('i-produk')) return;
+        const inp = e.target; let last = inp.value;
+        clearInterval(inp._pollTimer);
+        inp._pollTimer = setInterval(() => {
+          if (inp.value !== last) { last = inp.value; invProdukChanged(inp); invCalc(); }
+        }, 120);
+      });
+      box.addEventListener('focusout', e => {
+        if (!e.target.classList.contains('i-produk')) return;
+        clearInterval(e.target._pollTimer);
+        invProdukChanged(e.target); invCalc();
+      });
+    }
+  }, 50);
 };
 window.saveInvoice = async function(save){
   const id = window._invId;
