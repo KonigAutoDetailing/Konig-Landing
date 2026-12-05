@@ -1374,7 +1374,7 @@ function renderTrack(code, data) {
     const allJ = window._sameWaJobs || [];
     // Extract only coating service(s) from a combined service string
     const extractCoatSvc = s => {
-      const parts = (s||'').split(/,\s*/).map(x=>x.trim()).filter(x => /Coating/i.test(x) && !/Window/i.test(x) && !/Panel Coating Repair/i.test(x));
+      const parts = (s||'').split(/,\s*/).map(x=>x.trim()).filter(x => /Coating/i.test(x) && !/Window/i.test(x) && !/Panel Coating Repair/i.test(x) && !/Rim Coating/i.test(x));
       // Remove generic "Ceramic Coating" / "Graphene Coating" etc if a more specific one exists
       const specific = parts.filter(x => x.replace(/coating/i,'').replace(/ceramic|graphene|matte/i,'').trim().length > 0);
       return (specific.length ? specific : parts);
@@ -1393,8 +1393,10 @@ function renderTrack(code, data) {
     const addEntry = j => {
       const coats = extractCoatSvc(j.service);
       if (!coats || !coats.length) return;
-      if (!j.doneAt) return; // hanya job yang sudah selesai
-      const d = toDateObj(j.doneAt);
+      // Hanya job yang sudah selesai (doneAt atau doneSteps includes 'done')
+      const isDoneJob = j.doneAt || (j.doneSteps||[]).includes('done') || j.locked;
+      if (!isDoneJob) return;
+      const d = toDateObj(j.doneAt) || toDateObj(j.updatedAt) || toDateObj(j.createdAt);
       if (!d) return;
       const vKey = vehicleKey(j);
       coats.forEach(coat => {
@@ -1408,7 +1410,8 @@ function renderTrack(code, data) {
     };
     // Semua job dari WA yang sama (semua kendaraan customer)
     allJ.forEach(addEntry);
-    if (data.doneAt) addEntry({ service: data.service, doneAt: data.doneAt, createdAt: data.createdAt, custName: data.custName||'', car: data.car||'', plate: data.plate||'' });
+    // Tambahkan job saat ini (data) ke certMap
+    addEntry({ service: data.service, doneAt: data.doneAt, updatedAt: data.updatedAt, createdAt: data.createdAt, doneSteps: data.doneSteps, locked: data.locked, custName: data.custName||'', car: data.car||'', plate: data.plate||'' });
     if (certMap.size === 0) { certEl.style.display = 'none'; return; }
     // Render all certificates
     let allHtml = '';
@@ -2388,6 +2391,7 @@ function jobCardHtml(j) {
           ${!isDone ? `<button class="btn-sm btn-done" onclick="markDone('${j.id}')">✅ Selesai</button>` : ''}
           ${!isDone ? `<button class="btn-sm" style="color:#f87171;border-color:rgba(248,113,113,.4)" onclick="cancelActiveJob('${j.id}')">🗑️ Batalkan</button>` : ''}
           ${isDone ? `<button class="btn-sm" style="color:#f87171" onclick="deleteVisit('${j.id}', null)">🗑️ Hapus kunjungan</button>` : ''}
+          ${isDone && !j.locked ? `<button class="btn-sm" style="color:#fb923c;border-color:rgba(251,146,60,.4)" onclick="reopenJob('${j.id}')">↩ Batalkan Selesai</button>` : ''}
           ${isDone ? `<button class="btn-sm" style="background:${j.locked?'rgba(74,222,128,.12)':'rgba(248,113,113,.12)'};color:${j.locked?'#4ade80':'#f87171'};border:1px solid ${j.locked?'rgba(74,222,128,.4)':'rgba(248,113,113,.4)'}" onclick="toggleCodeLock('${j.id}', ${!!j.locked})">${j.locked ? '🔓 Unlock Kode' : '🔒 Lock Kode'}</button>` : ''}
           <button class="btn-sm" style="background:#7B2FBE;color:#fff" onclick="openReminderModal('${j.id}')">⏰ Reminder</button>
         </div>`}
@@ -3040,7 +3044,7 @@ function renderReviewSection(list, due, today){
 }
 
 // ── WELCOME MESSAGE (khusus Coating, saat kendaraan baru dibuat) ──
-function isCoatingJob(service){ return String(service||'').split(', ').some(x => /Coating/i.test(x) && !/Window/i.test(x) && !/Panel Coating Repair/i.test(x)); }
+function isCoatingJob(service){ return String(service||'').split(', ').some(x => /Coating/i.test(x) && !/Window/i.test(x) && !/Panel Coating Repair/i.test(x) && !/Rim Coating/i.test(x)); }
 function welcomeMessage(j){
   const isDpOnly = !j.service || j.car === 'TBD';
   const mobil = namaKendaraan(j);
@@ -3460,6 +3464,21 @@ function setReviewedBtn(on){
   b.textContent = on ? '✓ Sudah Review Google · tap untuk batal' : '⭐ Tandai Sudah Review Google';
   b.style.background = on ? 'rgba(250,204,21,.12)' : 'transparent';
 }
+window.reopenJob = async function(id) {
+  const j = (window._allJobs||[]).find(x => x.id === id);
+  if (!j) return;
+  const label = (j.custTitle ? j.custTitle + ' ' : '') + (j.custName || '') + ' — ' + (j.car || id);
+  if (!confirm('Batalkan status Selesai untuk ' + label + '?\n\nJob akan kembali ke status Aktif. Certificate tidak akan muncul sampai job diselesaikan lagi.')) return;
+  try {
+    const { doc, updateDoc, deleteField } = window._fbFns;
+    await updateDoc(doc(window._db, 'konig_progress', id), {
+      doneAt: deleteField(),
+      locked: false,
+    });
+    j.doneAt = null; j.locked = false;
+    loadJobs();
+  } catch(e) { alert('Gagal: ' + e.message); }
+};
 window.toggleCodeLock = async function(id, isLocked) {
   const { doc, updateDoc } = window._fbFns;
   const newLocked = !isLocked;
@@ -4447,9 +4466,9 @@ const PRICELIST = {
   'Window Coating — Kaca Depan': [200000,200000,200000,200000],
   'Window Coating — Semua Kaca': [500000,500000,500000,500000],
   // PPF Coating
-  'PPF Coating': [3000000,3500000,4000000,4500000],
+  'Sonax Ceramic Coating Vinyl + PPF': [3000000,3500000,4000000,4500000],
   // Rim Coating (flat price)
-  'Rim Coating': [250000,250000,250000,250000],
+  'Gyeon Q² Rim Coating': [250000,250000,250000,250000],
   // Panel Coating Repair
   'Panel Coating Repair — Small': [500000,500000,500000,500000],
   'Panel Coating Repair — Large': [1000000,1000000,1000000,1000000],
@@ -4935,8 +4954,8 @@ const LAYANAN_DURASI = {
   'Graphene Coating — Armor': 480,
   'Graphene Coating — Shield': 480,
   'Graphene Coating — Eternity': 480,
-  'PPF Coating': 480,
-  'Rim Coating': 60,
+  'Sonax Ceramic Coating Vinyl + PPF': 480,
+  'Gyeon Q² Rim Coating': 60,
   'Panel Coating Repair — Small': 120,
   'Panel Coating Repair — Large': 240,
 };
@@ -5003,8 +5022,8 @@ const LAYANAN_LIST = [
   'Window Coating — Kaca Depan',
   'Window Coating — Semua Kaca',
   // PPF & Rim
-  'PPF Coating',
-  'Rim Coating',
+  'Sonax Ceramic Coating Vinyl + PPF',
+  'Gyeon Q² Rim Coating',
   // Panel Coating Repair
   'Panel Coating Repair — Small',
   'Panel Coating Repair — Large',
