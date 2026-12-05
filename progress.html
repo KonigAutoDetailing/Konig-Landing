@@ -1170,7 +1170,15 @@ window.lookupCode = async function() {
             window._sameWaJobs = sameWaJobs;
             if (newestCode !== code) {
               const newestDoc = docs.find(d => d.name.split('/').pop() === newestCode);
-              if (newestDoc) { renderTrack(newestCode, parseFs(newestDoc.fields)); return; }
+              if (newestDoc) {
+                const newestData = parseFs(newestDoc.fields);
+                // Jangan redirect jika job terbaru bukan coating tapi job saat ini adalah coating
+                const currentIsCoating = isCoatingJob(data.service);
+                const newestIsCoating = isCoatingJob(newestData.service);
+                if (!currentIsCoating || newestIsCoating) {
+                  renderTrack(newestCode, newestData); return;
+                }
+              }
             }
           }
         } catch(e2) { console.warn('[KONIG] REST query error:', e2); window._sameWaJobs = null; }
