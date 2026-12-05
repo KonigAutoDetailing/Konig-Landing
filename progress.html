@@ -1374,37 +1374,41 @@ function renderTrack(code, data) {
     const allJ = window._sameWaJobs || [];
     // Extract only coating service(s) from a combined service string
     const extractCoatSvc = s => {
-      const parts = (s||'').split(/,\s*/).map(x=>x.trim()).filter(x => /Coating/i.test(x) && !/Window/i.test(x));
+      const parts = (s||'').split(/,\s*/).map(x=>x.trim()).filter(x => /Coating/i.test(x) && !/Window/i.test(x) && !/Panel Coating Repair/i.test(x));
       // Remove generic "Ceramic Coating" / "Graphene Coating" etc if a more specific one exists
       const specific = parts.filter(x => x.replace(/coating/i,'').replace(/ceramic|graphene|matte/i,'').trim().length > 0);
-      return (specific.length ? specific : parts).join(', ');
+      return (specific.length ? specific : parts);
     };
     // Format service name: "Ceramic Coating Sapphire 10H" → "Ceramic Coating – Sapphire 10H"
     const formatSvcTitle = s => {
       return s.replace(/^(Ceramic Coating|Graphene Coating|Matte Coating)\s+(?!—|–|-)/i, (m, base) => base + ' – ');
     };
     // Collect all unique coating entries per vehicle (by plate preferred, else car model)
-    const certMap = new Map(); // key: normalized plate or car → {svc, date, custName, car, plate}
+    const certMap = new Map(); // key: plate/car + coating type → {svc, date, custName, car, plate}
     const vehicleKey = j => {
       const p = String(j.plate||'').toUpperCase().replace(/\s+/g,'').replace(/[^A-Z0-9]/g,'');
       const c = String(j.car||'').toUpperCase().replace(/\s+/g,'');
       return p || c || 'unknown';
     };
     const addEntry = j => {
-      const coat = extractCoatSvc(j.service);
-      if (!coat) return;
+      const coats = extractCoatSvc(j.service);
+      if (!coats || !coats.length) return;
       if (!j.doneAt) return; // hanya job yang sudah selesai
       const d = toDateObj(j.doneAt);
       if (!d) return;
-      const key = vehicleKey(j);
-      const existing = certMap.get(key);
-      if (!existing || d > existing.date) {
-        certMap.set(key, { svc: coat, date: d, custName: j.custName || '', car: j.car || '', plate: j.plate || '' });
-      }
+      const vKey = vehicleKey(j);
+      coats.forEach(coat => {
+        // key = kendaraan + jenis coating (misal PPF vs Ceramic berbeda)
+        const key = vKey + '||' + coat.toLowerCase().replace(/\s+/g,'');
+        const existing = certMap.get(key);
+        if (!existing || d > existing.date) {
+          certMap.set(key, { svc: coat, date: d, custName: j.custName || '', car: j.car || '', plate: j.plate || '' });
+        }
+      });
     };
     // Semua job dari WA yang sama (semua kendaraan customer)
     allJ.forEach(addEntry);
-    if (data.doneAt) addEntry({ service: data.service, doneAt: data.doneAt, createdAt: data.createdAt, custName: data.custName, car: data.car, plate: data.plate });
+    if (data.doneAt) addEntry({ service: data.service, doneAt: data.doneAt, createdAt: data.createdAt, custName: data.custName||'', car: data.car||'', plate: data.plate||'' });
     if (certMap.size === 0) { certEl.style.display = 'none'; return; }
     // Render all certificates
     let allHtml = '';
