@@ -3036,7 +3036,7 @@ function renderReviewSection(list, due, today){
 }
 
 // ── WELCOME MESSAGE (khusus Coating, saat kendaraan baru dibuat) ──
-function isCoatingJob(service){ return String(service||'').split(', ').some(x => /Coating/i.test(x) && !/Window/i.test(x)); }
+function isCoatingJob(service){ return String(service||'').split(', ').some(x => /Coating/i.test(x) && !/Window/i.test(x) && !/Panel Coating Repair/i.test(x)); }
 function welcomeMessage(j){
   const isDpOnly = !j.service || j.car === 'TBD';
   const mobil = namaKendaraan(j);
