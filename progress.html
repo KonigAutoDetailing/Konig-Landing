@@ -4536,7 +4536,7 @@ function lastPrice(produk){
 function invItemHtml(it){
   const meta = encodeURIComponent(JSON.stringify({ bonus: it.bonus || null, voucherCode: it.voucherCode || null, redeem: it.redeem || null }));
   return `<div class="inv-item${it.bonus ? ' is-bonus' : ''}${it.redeem ? ' is-redeem' : ''}" data-meta="${meta}"><button type="button" class="del" onclick="this.parentNode.remove();invCalc()">×</button>
-    <small>PRODUK</small><input class="i-produk" value="${(it.produk||'').replace(/"/g,'&quot;')}" data-base="${(it.base||'').replace(/"/g,'&quot;')}" list="invLayananList" oninput="invCalc()" autocomplete="off">
+    <small>PRODUK</small><input class="i-produk" value="${(it.produk||'').replace(/"/g,'&quot;')}" data-base="${(it.base||'').replace(/"/g,'&quot;')}" list="invLayananList" oninput="invProdukChanged(this);invCalc()" autocomplete="off">
     <datalist id="invLayananList">${(typeof LAYANAN_LIST !== 'undefined' ? LAYANAN_LIST : []).map(s => `<option value="${s.replace(/"/g,'&quot;')}">`).join('')}</datalist>
     <small>DESKRIPSI</small><textarea class="i-desc" rows="2">${(it.desc||'').replace(/</g,'&lt;')}</textarea>
     <div class="row"><div><small>QTY</small><input class="i-qty" inputmode="numeric" value="${it.qty||1}" oninput="invCalc()"></div>
@@ -4592,6 +4592,23 @@ window.invAddBonus = function(base){
   invCalc();
 };
 window.invAddItem = function(){ document.getElementById('invItems').insertAdjacentHTML('beforeend', invItemHtml({qty:1})); };
+window.invProdukChanged = function(input){
+  const val = input.value.trim();
+  if (!val) return;
+  const el = input.closest('.inv-item');
+  if (!el) return;
+  const size = document.getElementById('invSize').value;
+  const hEl = el.querySelector('.i-harga');
+  const dcEl = el.querySelector('.i-disc');
+  // Coba PRICELIST dulu
+  let harga = pricelistPrice(val, size) || pricelistPrice(val, '');
+  // Fallback ke harga invoice terakhir
+  if (!harga) harga = lastPrice(val);
+  if (harga) hEl.value = fmtRp(harga);
+  // Auto promo
+  const ap = (window._autoPromo || {})[val];
+  if (ap && !dcEl.value) dcEl.value = ap + '%';
+};
 window.invSizeChanged = function(){
   const size = document.getElementById('invSize').value;
   document.querySelectorAll('#invItems .inv-item').forEach(el => {
