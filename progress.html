@@ -4782,7 +4782,10 @@ window.saveInvoice = async function(save){
       const keep = jobVouchers(j0).filter(v => v.used || v.invoiceNo !== invoice.no || invoice.items.some(it => it.voucherCode === v.code));
       const fresh = invoice.items.filter(it => it.voucherCode && !keep.some(v => v.code === it.voucherCode)).map(it => ({ code: it.voucherCode, service: it.bonus, issuedAt: invoice.date, invoiceNo: invoice.no, used: false }));
       const vouchers = keep.concat(fresh);
-      await updateDoc(doc(window._db, 'konig_progress', id), { invoice, vouchers });
+      // Simpan jobSize agar mobil yang sama next kunjungan size-nya otomatis ke-fill
+      const selectedSize = document.getElementById('invSize').value;
+      await updateDoc(doc(window._db, 'konig_progress', id), { invoice, vouchers, jobSize: selectedSize || null });
+      const j0loc = (window._allJobs||[]).find(x => x.id === id); if (j0loc && selectedSize) j0loc.jobSize = selectedSize;
       // Tandai voucher yang dipakai di invoice ini
       for (const it of invoice.items.filter(x => x.redeem)) {
         const src = (window._allJobs||[]).find(x => x.id === it.redeem.jobId); if (!src) continue;
