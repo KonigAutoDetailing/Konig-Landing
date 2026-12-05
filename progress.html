@@ -4623,10 +4623,10 @@ window.invProdukChanged = function(input){
   // Fallback ke harga invoice terakhir
   if (!harga) harga = lastPrice(val);
   if (harga) hEl.value = fmtRp(harga);
-  // Auto-fill deskripsi
+  // Auto-fill deskripsi — selalu update jika ada di DESC_MAP
   const descEl = el.querySelector('.i-desc');
   const desc = INV_DESC(val);
-  if (desc && (!descEl.value || descEl.value.trim() === '')) descEl.value = desc;
+  if (desc) descEl.value = desc;
   // Auto promo
   const ap = (window._autoPromo || {})[val];
   if (ap && !dcEl.value) dcEl.value = ap + '%';
@@ -4746,6 +4746,7 @@ window.openInvoice = function(id, d, fromDone){
     const box = document.getElementById('invItems');
     if (box && !box._produkDelegated) {
       box._produkDelegated = true;
+
       box.addEventListener('focusin', e => {
         if (!e.target.classList.contains('i-produk')) return;
         const inp = e.target; let last = inp.value;
