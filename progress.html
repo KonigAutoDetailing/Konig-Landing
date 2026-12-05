@@ -1382,7 +1382,7 @@ function renderTrack(code, data) {
     const allJ = window._sameWaJobs || [];
     // Extract only coating service(s) from a combined service string
     const extractCoatSvc = s => {
-      const parts = (s||'').split(/,\s*/).map(x=>x.trim()).filter(x => /Coating/i.test(x) && !/Window/i.test(x) && !/Panel Coating Repair/i.test(x) && !/Rim Coating/i.test(x));
+      const parts = (s||'').split(/,\s*/).map(x=>x.trim()).filter(x => /Coating/i.test(x) && !/Window/i.test(x) && !/Panel Coating Repair/i.test(x));
       // Remove generic "Ceramic Coating" / "Graphene Coating" etc if a more specific one exists
       const specific = parts.filter(x => x.replace(/coating/i,'').replace(/ceramic|graphene|matte/i,'').trim().length > 0);
       return (specific.length ? specific : parts);
@@ -1596,14 +1596,17 @@ function renderAllVisitsForCustomer(currentCode, currentData) {
             });
           });
         }
-        allVisits.push({
-          jobId: j.id,
-          service: j.service,
-          createdAt: j.createdAt,
-          doneAt: j.doneAt,
-          car: j.car, color: j.color, plate: j.plate,
-          isCurrent: isCurrent, isActive: isCurrent && !isDone
-        });
+        // Jangan tampilkan job yang masih aktif di history, kecuali job saat ini
+        if (jIsDone || isCurrent) {
+          allVisits.push({
+            jobId: j.id,
+            service: j.service,
+            createdAt: j.createdAt,
+            doneAt: j.doneAt,
+            car: j.car, color: j.color, plate: j.plate,
+            isCurrent: isCurrent, isActive: isCurrent && !jIsDone
+          });
+        }
       });
     } else {
       // Fallback: visits[] array di dalam job doc
@@ -3056,7 +3059,7 @@ function renderReviewSection(list, due, today){
 }
 
 // ── WELCOME MESSAGE (khusus Coating, saat kendaraan baru dibuat) ──
-function isCoatingJob(service){ return String(service||'').split(', ').some(x => /Coating/i.test(x) && !/Window/i.test(x) && !/Panel Coating Repair/i.test(x) && !/Rim Coating/i.test(x)); }
+function isCoatingJob(service){ return String(service||'').split(', ').some(x => /Coating/i.test(x) && !/Window/i.test(x) && !/Panel Coating Repair/i.test(x)); }
 function welcomeMessage(j){
   const isDpOnly = !j.service || j.car === 'TBD';
   const mobil = namaKendaraan(j);
