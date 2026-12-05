@@ -4536,7 +4536,8 @@ function lastPrice(produk){
 function invItemHtml(it){
   const meta = encodeURIComponent(JSON.stringify({ bonus: it.bonus || null, voucherCode: it.voucherCode || null, redeem: it.redeem || null }));
   return `<div class="inv-item${it.bonus ? ' is-bonus' : ''}${it.redeem ? ' is-redeem' : ''}" data-meta="${meta}"><button type="button" class="del" onclick="this.parentNode.remove();invCalc()">×</button>
-    <small>PRODUK</small><input class="i-produk" value="${(it.produk||'').replace(/"/g,'&quot;')}" data-base="${(it.base||'').replace(/"/g,'&quot;')}" oninput="invCalc()">
+    <small>PRODUK</small><input class="i-produk" value="${(it.produk||'').replace(/"/g,'&quot;')}" data-base="${(it.base||'').replace(/"/g,'&quot;')}" list="invLayananList" oninput="invCalc()" autocomplete="off">
+    <datalist id="invLayananList">${(typeof LAYANAN_LIST !== 'undefined' ? LAYANAN_LIST : []).map(s => `<option value="${s.replace(/"/g,'&quot;')}">`).join('')}</datalist>
     <small>DESKRIPSI</small><textarea class="i-desc" rows="2">${(it.desc||'').replace(/</g,'&lt;')}</textarea>
     <div class="row"><div><small>QTY</small><input class="i-qty" inputmode="numeric" value="${it.qty||1}" oninput="invCalc()"></div>
     <div><small>HARGA</small><input class="i-harga" inputmode="numeric" value="${it.harga ? fmtRp(it.harga) : ''}" oninput="invNum(this);invCalc()"></div>
