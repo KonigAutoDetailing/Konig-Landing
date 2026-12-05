@@ -1006,7 +1006,7 @@
 <!-- Firebase -->
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, orderBy, serverTimestamp, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, orderBy, serverTimestamp, arrayUnion, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { getStorage, ref as sRef, listAll, deleteObject, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
 
 const firebaseConfig = {
@@ -1021,7 +1021,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 window._db = db;
-window._fbFns = { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, orderBy, serverTimestamp, arrayUnion };
+window._fbFns = { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, orderBy, serverTimestamp, arrayUnion, deleteField };
 window._storage = getStorage(app);
 try { window._storage.maxOperationRetryTime = 10000; window._storage.maxUploadRetryTime = 60000; } catch(e) {}
 window._stFns = { sRef, listAll, deleteObject };
@@ -1412,6 +1412,10 @@ function renderTrack(code, data) {
     allJ.forEach(addEntry);
     // Tambahkan job saat ini (data) ke certMap
     addEntry({ service: data.service, doneAt: data.doneAt, updatedAt: data.updatedAt, createdAt: data.createdAt, doneSteps: data.doneSteps, locked: data.locked, custName: data.custName||'', car: data.car||'', plate: data.plate||'' });
+    // Fallback: cek visits[] dari job saat ini (kasus lama dimana kunjungan sebelumnya tersimpan di array)
+    (data.visits||[]).forEach(v => {
+      if (v.service) addEntry({ service: v.service, doneAt: v.doneAt, updatedAt: v.updatedAt, createdAt: v.createdAt || data.createdAt, doneSteps: ['done'], locked: true, custName: data.custName||'', car: data.car||'', plate: data.plate||'' });
+    });
     if (certMap.size === 0) { certEl.style.display = 'none'; return; }
     // Render all certificates
     let allHtml = '';
