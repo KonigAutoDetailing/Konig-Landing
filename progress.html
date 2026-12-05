@@ -4512,7 +4512,25 @@ function guessSize(d){
 }
 const SIZE_IDX = { 'Small':0, 'Medium':1, 'Large':2, 'X-tra Large':3 };
 function pricelistPrice(base, size){ const p = PRICELIST[base]; if (!p) return null; const i = SIZE_IDX[size]; if (i === undefined) return p.every(v => v === p[0]) ? p[0] : null; return p[i]; }
-const DESC_MAP = window.KONIG_DESC_MAP || {};
+const DESC_MAP = window.KONIG_DESC_MAP || {
+  'Prestige Coating — Sonax CC EVO': 'Layanan ceramic coating premium menggunakan Sonax Ceramic Coating EVO. Memberikan perlindungan maksimal terhadap UV, kontaminasi, dan oksidasi, dengan kilap tinggi dan water-repellency luar biasa.',
+  'Prestige Coating — Gyeon Q² Syncro EVO': 'Layanan ceramic coating premium menggunakan Gyeon Q² Syncro EVO. Teknologi dual-layer untuk perlindungan dan ketebalan coating terbaik, tahan goresan ringan dan cuaca ekstrem.',
+  'Signature Coating — Sonax CC Pro': 'Layanan ceramic coating menggunakan Sonax Ceramic Coating Pro. Perlindungan jangka panjang terhadap UV, air, dan kotoran, dengan hasil kilap kristal yang elegan.',
+  'Signature Coating — Gyeon Q² Pure EVO': 'Layanan ceramic coating menggunakan Gyeon Q² Pure EVO. Formula terbaru Gyeon untuk daya tahan tinggi, efek self-cleaning, dan kilap premium yang tahan lama.',
+  'Essential Coating — Sonax CC One': 'Layanan ceramic coating entry-level menggunakan Sonax Ceramic Coating One. Perlindungan solid terhadap air dan kotoran, cocok untuk perawatan rutin kendaraan harian.',
+  'Matte Coating — Gyeon Q² Matte': 'Layanan protective coating khusus untuk cat matte/doff menggunakan Gyeon Q² Matte. Menjaga tampilan matte tetap bersih dan terlindungi tanpa menambahkan efek gloss.',
+  'Graphene Coating — Shield': 'Layanan graphene coating premium menggunakan teknologi graphene terkini. Memberikan perlindungan superior terhadap panas, goresan mikro, dan kontaminasi kimia, dengan kilap dalam yang khas.',
+  'Graphene Coating — Shield Pro': 'Layanan graphene coating profesional dengan formula graphene terkonsentrasi. Ketahanan ekstra terhadap panas dan goresan, efek water-beading maksimal, dan daya tahan jangka panjang.',
+  'Sonax Ceramic Coating Vinyl + PPF': 'Layanan ceramic coating khusus untuk permukaan vinyl wrap dan Paint Protection Film (PPF) menggunakan Sonax. Memperkuat perlindungan PPF/vinyl, meningkatkan kilap, dan mempermudah perawatan.',
+  'Gyeon Q² Rim Coating': 'Layanan coating khusus untuk pelek menggunakan Gyeon Q² Rim. Melindungi pelek dari panas rem, brake dust, dan kotoran jalan. Mempermudah pembersihan pelek dan menjaga tampilan tetap bersih lebih lama.',
+  'Panel Coating Repair — Small': 'Perbaikan/touch-up coating pada panel kecil yang mengalami kerusakan, goresan, atau penipisan lapisan coating. Area pengerjaan terbatas (s/d 2 panel).',
+  'Panel Coating Repair — Large': 'Perbaikan/touch-up coating pada panel besar atau area luas yang mengalami kerusakan atau penipisan lapisan coating. Area pengerjaan lebih dari 2 panel.',
+  'Window Coating': 'Layanan coating khusus kaca menggunakan produk hydrophobic berkualitas tinggi. Meningkatkan visibilitas saat hujan, mempersulit air dan kotoran menempel pada kaca.',
+  'Express Polish': 'Layanan poles ringan untuk menghilangkan baret halus, water spot, dan mengembalikan kilap cat. Tanpa proses coating, cocok sebagai perawatan berkala.',
+  'Paint Correction': 'Layanan koreksi cat menyeluruh untuk menghilangkan swirl mark, baret dalam, dan oksidasi. Mengembalikan kondisi cat ke tampilan terbaik sebelum proses coating.',
+  'Premium Wash': 'Layanan cuci premium dengan proses two-bucket method, iron remover, clay bar, dan finishing detail. Perawatan menyeluruh untuk menjaga kondisi cat dan kebersihan kendaraan.',
+  'Maintenance Wash': 'Layanan cuci maintenance berkala khusus untuk kendaraan yang telah ter-coating di KONIG. Menggunakan shampoo pH-neutral aman coating untuk menjaga performa lapisan coating.',
+};
 const INV_DESC = sv => DESC_MAP[sv] || '';
 const INV_SIZED = sv => /Coating —|Polish/i.test(sv) && !/Window/i.test(sv);
 function rupiahNum(v){ return parseInt(String(v||'').replace(/[^0-9]/g,'')) || 0; }
@@ -4605,6 +4623,10 @@ window.invProdukChanged = function(input){
   // Fallback ke harga invoice terakhir
   if (!harga) harga = lastPrice(val);
   if (harga) hEl.value = fmtRp(harga);
+  // Auto-fill deskripsi
+  const descEl = el.querySelector('.i-desc');
+  const desc = INV_DESC(val);
+  if (desc && (!descEl.value || descEl.value.trim() === '')) descEl.value = desc;
   // Auto promo
   const ap = (window._autoPromo || {})[val];
   if (ap && !dcEl.value) dcEl.value = ap + '%';
