@@ -3483,11 +3483,16 @@ window.reopenJob = async function(id) {
   if (!confirm('Batalkan status Selesai untuk ' + label + '?\n\nJob akan kembali ke status Aktif. Certificate tidak akan muncul sampai job diselesaikan lagi.')) return;
   try {
     const { doc, updateDoc, deleteField } = window._fbFns;
+    const newDoneSteps = (j.doneSteps||[]).filter(s => s !== 'done');
+    const steps = window.stepsFor(j.service);
+    const lastStep = steps.length > 1 ? steps[steps.length - 2].id : (steps[0]?.id || null);
     await updateDoc(doc(window._db, 'konig_progress', id), {
       doneAt: deleteField(),
       locked: false,
+      doneSteps: newDoneSteps,
+      activeStep: lastStep,
     });
-    j.doneAt = null; j.locked = false;
+    j.doneAt = null; j.locked = false; j.doneSteps = newDoneSteps; j.activeStep = lastStep;
     loadJobs();
   } catch(e) { alert('Gagal: ' + e.message); }
 };
