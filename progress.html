@@ -2097,6 +2097,7 @@ window.renderCalendar = async function() {
   const cv = document.getElementById('calendarView');
   if (!cv) return;
   if (!window._schedLoaded) { await loadSchedules(); window._schedLoaded = true; }
+  const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const y = window._calYear, m = window._calMonth;
   const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
   const dayNames = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
