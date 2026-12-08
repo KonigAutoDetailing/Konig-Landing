@@ -163,6 +163,14 @@
     .inv-add{width:100%;background:transparent;border:1px dashed var(--border);color:var(--purpleB);padding:10px;cursor:pointer;font-weight:700}
     .inv-pay{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px;font-size:14px}
     .inv-pay label{display:flex;align-items:center;gap:6px;cursor:pointer}
+    .inv-pay-radio{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+    .inv-radio-opt{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--border);cursor:pointer;transition:border-color .15s,background .15s}
+    .inv-radio-opt:has(input:checked){border-color:var(--purple);background:rgba(123,47,190,.12)}
+    .inv-radio-opt input[type=radio]{display:none}
+    .inv-radio-opt span{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:14px;letter-spacing:.5px;color:var(--white)}
+    .inv-radio-opt small{font-size:11px;color:var(--muted);line-height:1.3}
+    .inv-radio-opt:has(input:checked) span{color:var(--purpleB)}
+    @media(max-width:500px){.inv-pay-radio{grid-template-columns:1fr}}
     .inv-sum{border-top:1px solid var(--border);padding-top:10px;font-size:14px;line-height:1.9}
     .inv-sum div{display:flex;justify-content:space-between}
     .inv-sum .big{font-weight:800;font-size:16px;color:#fff}
@@ -971,11 +979,32 @@
       <div class="form-group"><label>Diskon Tambahan</label><input type="text" id="invDiskon" placeholder="500.000 / 10%" oninput="invDiscFmt(this);invCalc()"/></div>
       <div class="form-group"><label>Catatan</label><input type="text" id="invKet" placeholder="Opsional"/></div>
     </div>
-    <label class="inv-lbl">Pembayaran</label>
-    <div class="inv-pay">
-      <label><input type="checkbox" id="invHasDp" onchange="invPayChanged()"> Sudah DP</label>
-      <label><input type="checkbox" id="invLunas" onchange="invPayChanged()"> Sudah lunas</label>
+    <label class="inv-lbl">Jenis Tagihan</label>
+    <div class="inv-pay-radio" id="invPayRadioGroup">
+      <label class="inv-radio-opt" id="invRadioLabelBelum">
+        <input type="radio" name="invPayType" id="invPayBelum" value="belum" onchange="invPayChanged()" checked>
+        <span>💳 Tagihan Penuh</span>
+        <small>Kirim invoice total — belum ada DP</small>
+      </label>
+      <label class="inv-radio-opt" id="invRadioLabelDp">
+        <input type="radio" name="invPayType" id="invPayDp" value="dp" onchange="invPayChanged()">
+        <span>💰 Tagihan DP</span>
+        <small>Kirim tagihan DP dulu, pelunasan setelah selesai</small>
+      </label>
+      <label class="inv-radio-opt" id="invRadioLabelPelunasan">
+        <input type="radio" name="invPayType" id="invPayPelunasan" value="pelunasan" onchange="invPayChanged()">
+        <span>✅ Tagihan Pelunasan</span>
+        <small>DP sudah diterima, kirim tagihan sisa pembayaran</small>
+      </label>
+      <label class="inv-radio-opt" id="invRadioLabelLunas">
+        <input type="radio" name="invPayType" id="invPayLunas" value="lunas" onchange="invPayChanged()">
+        <span>🔒 Lunas</span>
+        <small>Sudah bayar penuh — tandai lunas</small>
+      </label>
     </div>
+    <!-- Hidden compat checkboxes — masih dipakai invCollect & openInvoice -->
+    <input type="hidden" id="invHasDp"/>
+    <input type="hidden" id="invLunas"/>
     <div id="invDpBox" style="display:none">
       <div class="form-row2">
         <div class="form-group"><label>Jumlah DP (Rp)</label><input type="text" inputmode="numeric" id="invDpAmt" oninput="invNum(this);invCalc()"/></div>
@@ -4755,11 +4784,20 @@ window.invSizeChanged = function(){
 // Jatuh tempo = hari mobil selesai / diambil
 window.invDueFromDate = function(){ const done = window._invData && toDateObj(window._invData.doneAt); document.getElementById('invDue').value = done ? invYmd(done) : document.getElementById('invDate').value; };
 window.invPayChanged = function(){
-  document.getElementById('invDpBox').style.display = document.getElementById('invHasDp').checked ? 'block' : 'none';
-  document.getElementById('invLunas').dataset.auto = '';
-  const l = document.getElementById('invLunas').checked;
-  document.getElementById('invLunasBox').style.display = l ? 'block' : 'none';
-  if (l && !document.getElementById('invLunasDate').value) document.getElementById('invLunasDate').value = invYmd(new Date());
+  const sel = (document.querySelector('input[name="invPayType"]:checked') || {}).value || 'belum';
+  // Sync hidden fields untuk kompatibilitas invCollect
+  const hasDpEl = document.getElementById('invHasDp');
+  const lunasEl = document.getElementById('invLunas');
+  hasDpEl.value = (sel === 'dp' || sel === 'pelunasan') ? '1' : '';
+  lunasEl.value = (sel === 'lunas') ? '1' : '';
+  if (lunasEl.dataset) lunasEl.dataset.auto = '';
+  // Show/hide detail boxes
+  document.getElementById('invDpBox').style.display = (sel === 'dp' || sel === 'pelunasan') ? 'block' : 'none';
+  document.getElementById('invLunasBox').style.display = (sel === 'pelunasan' || sel === 'lunas') ? 'block' : 'none';
+  if ((sel === 'pelunasan' || sel === 'lunas') && !document.getElementById('invLunasDate').value) document.getElementById('invLunasDate').value = invYmd(new Date());
+  // Update label "No. DP" vs "No. Invoice DP" vs "No. Ref Pelunasan"
+  const dpNoLbl = document.querySelector('#invDpBox label');
+  if (dpNoLbl && sel === 'pelunasan') { /* label tetap saja */ }
   invCalc();
 };
 function invCollect(){
@@ -4772,16 +4810,19 @@ function invCollect(){
     if (meta.redeem) it.redeem = meta.redeem;
     return it;
   }).filter(it => it.produk);
-  const hasDp = document.getElementById('invHasDp').checked;
+  const selRadio = (document.querySelector('input[name="invPayType"]:checked') || {}).value || 'belum';
+  const hasDp = selRadio === 'dp' || selRadio === 'pelunasan';
   const subtotal = items.reduce((a,it) => a + it.qty*it.harga - it.disc, 0);
   const dTam = discValue(document.getElementById('invDiskon').value, subtotal), diskon = dTam.amount, diskonPct = dTam.pct;
   const total = Math.max(0, subtotal - diskon);
   const autoLunas = items.length > 0 && total === 0;
-  const lb = document.getElementById('invLunas');
-  if (!autoLunas && lb.dataset.auto === '1' && lb.checked) { lb.checked = false; lb.dataset.auto = ''; document.getElementById('invLunasBox').style.display = 'none'; }
-  if (autoLunas && !lb.checked) { lb.checked = true; lb.dataset.auto = '1'; document.getElementById('invLunasBox').style.display = 'block'; if (!document.getElementById('invLunasDate').value) document.getElementById('invLunasDate').value = invYmd(new Date()); }
-  const lunas = lb.checked;
-  const pay = lunas ? 'lunas' : hasDp ? 'dp' : 'belum';
+  // Auto-lunas kalau total 0
+  if (autoLunas && selRadio !== 'lunas' && selRadio !== 'pelunasan') {
+    const r = document.getElementById('invPayLunas'); if (r) { r.checked = true; r.dispatchEvent(new Event('change')); }
+  }
+  const lunas = selRadio === 'lunas';
+  // pay: 'dp' untuk tagihan DP, 'pelunasan' untuk tagihan sisa setelah DP, 'lunas' untuk lunas, 'belum' untuk tagihan penuh
+  const pay = lunas ? 'lunas' : selRadio === 'pelunasan' ? 'pelunasan' : hasDp ? 'dp' : 'belum';
   const dpAmt = hasDp ? rupiahNum(document.getElementById('invDpAmt').value) : 0;
   const sisa = Math.max(0, total - dpAmt);
   const pelunasan = lunas ? sisa : 0;
@@ -4815,8 +4856,20 @@ window.openInvoice = function(id, d, fromDone){
   document.getElementById('invKet').value = inv && inv.keterangan && inv.keterangan !== autoKet ? inv.keterangan : '';
   // Kalau invoice baru & job punya nominal DP → auto pre-fill DP
   const jobDpAmt = !inv && d.dp ? d.dp : 0;
-  document.getElementById('invHasDp').checked = !!(inv && inv.dp && inv.dp.amount) || !!jobDpAmt;
-  document.getElementById('invLunas').checked = !!(inv && inv.pay === 'lunas'); document.getElementById('invLunas').dataset.auto = '';
+  // Set radio button sesuai status invoice existing atau job
+  (function(){
+    let val = 'belum';
+    if (inv) {
+      if (inv.pay === 'lunas') val = 'lunas';
+      else if (inv.pay === 'pelunasan') val = 'pelunasan';
+      else if (inv.pay === 'dp' || (inv.dp && inv.dp.amount)) val = 'dp';
+    } else if (jobDpAmt) { val = 'dp'; }
+    const r = document.getElementById('invPay' + val.charAt(0).toUpperCase() + val.slice(1));
+    if (r) r.checked = true;
+  })();
+  // Hidden compat (invPayChanged akan sync)
+  document.getElementById('invHasDp').value = (inv && inv.dp && inv.dp.amount) || jobDpAmt ? '1' : '';
+  document.getElementById('invLunas').value = (inv && inv.pay === 'lunas') ? '1' : '';
   document.getElementById('invLunasDate').value = inv && inv.pelunasan && inv.pelunasan.date || '';
   document.getElementById('invDpAmt').value = inv && inv.dp && inv.dp.amount ? fmtRp(inv.dp.amount) : (jobDpAmt ? fmtRp(jobDpAmt) : '');
   document.getElementById('invDpNo').value = inv && inv.dp && inv.dp.no ? inv.dp.no : nextSeq('INV-DP');
@@ -4927,7 +4980,13 @@ window.saveInvoice = async function(save){
     if (d && d.invoice) document.getElementById('doneWaMsg').value = waMessage({ ...d, doneSteps: ['done'], activeStep: 'done' });
     openModal('modalDone');
   } else if (save) {
-    window.open('/invoice?code=' + encodeURIComponent(id) + '&a=1', '_blank');
+    // Buka invoice sesuai jenis: DP → tambahkan &dp=1 untuk tampilan tagihan DP
+    const j = (window._allJobs||[]).find(x => x.id === id);
+    const payMode = j && j.invoice && j.invoice.pay;
+    const isDpInv = payMode === 'dp';
+    const isPelunasan = payMode === 'pelunasan';
+    const qExtra = isDpInv ? '&dp=1' : (isPelunasan ? '&pel=1' : '');
+    window.open('/invoice?code=' + encodeURIComponent(id) + qExtra + '&a=1', '_blank');
     if (window.renderJobList) renderJobList();
   }
 };
