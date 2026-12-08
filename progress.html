@@ -121,6 +121,35 @@
     .sched-del{background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 6px}
     .sched-del:hover{color:var(--red)}
     @media(max-width:600px){.cal-cell{height:52px;overflow:hidden;padding:3px}.cal-event{display:none}.cal-cell.has-event::after{content:'•';color:var(--purple);font-size:16px;position:absolute;bottom:2px;right:4px}}
+    /* Upcoming schedule list below calendar */
+    .sched-list-section{margin-top:24px}
+    .sched-list-title{font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:2px;color:var(--white);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+    .sched-list .sched-date-header{padding:6px 0 4px;margin-top:8px}
+    .sched-list .sched-date-header:first-child{margin-top:0}
+    .sched-date-label{font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+    .sched-list .sched-date-header.sched-today .sched-date-label{color:var(--purpleB)}
+    .sched-list .sched-item{background:var(--panel);border:1px solid var(--border);padding:10px 14px;display:flex;align-items:flex-start;gap:10px;border-radius:0;margin-bottom:4px}
+    .sched-item-left{padding-top:4px;flex-shrink:0}
+    .sched-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+    .job-dot{background:var(--purple)}
+    .sched-dot-manual{background:rgba(76,212,160,.8)}
+    .sched-item-body{flex:1;min-width:0}
+    .sched-cust{font-size:14px;font-weight:600;color:var(--white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+    .sched-color-dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex-shrink:0}
+    .sched-car{font-family:'Barlow Condensed',sans-serif;font-size:12px;color:var(--muted);letter-spacing:.5px;margin-top:2px}
+    .sched-svc{font-size:12px;color:var(--purpleB);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .sched-time{font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;color:rgba(76,212,160,.8);margin-bottom:2px}
+    .sched-item-right{flex-shrink:0;padding-top:2px}
+    .sched-badge{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;padding:2px 7px;border-radius:2px;text-transform:uppercase}
+    .job-badge{background:rgba(123,47,190,.35);color:var(--purpleB);border:1px solid rgba(123,47,190,.4)}
+    .sched-badge-manual{background:rgba(76,212,160,.15);color:rgba(76,212,160,.85);border:1px solid rgba(76,212,160,.3)}
+    .sched-empty{font-size:13px;color:var(--muted);text-align:center;padding:24px 0;font-family:'Barlow Condensed',sans-serif;letter-spacing:.5px}
+    @media(max-width:600px){
+      .sched-list-section{margin-top:16px}
+      .sched-list .sched-item{padding:10px 12px}
+      .sched-cust{font-size:13px}
+      .sched-car,.sched-svc,.sched-time{font-size:11px}
+    }
     .hist-search{width:100%;box-sizing:border-box;margin:0 0 12px;padding:12px 14px;background:rgba(255,255,255,.04);border:1px solid var(--border);color:#fff;font-size:15px}
     .inv-select{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--white);padding:12px;font-size:15px}
     .inv-select option{background:#111}
@@ -2094,13 +2123,89 @@ window.renderCalendar = async function() {
     cells += `<div class="cal-cell other-month" data-date="${ds}"><div class="cal-date">${d}</div></div>`;
   }
 
+  // --- Build upcoming schedule list ---
+  // Collect all active jobs with dates >= today
+  const upcoming = [];
+  activeJobs.forEach(j => {
+    const jd = j.scheduledAt ? j.scheduledAt.slice(0,10) : tsDay(j.checkedInAt || j.createdAt);
+    if (jd >= todayStr) {
+      upcoming.push({ type: 'job', date: jd, j });
+    }
+  });
+  // Collect manual schedules >= today
+  Object.keys(window._schedules||{}).forEach(ds => {
+    if (ds >= todayStr) {
+      (window._schedules[ds]||[]).forEach(s => {
+        upcoming.push({ type: 'sched', date: ds, s });
+      });
+    }
+  });
+  upcoming.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+
+  const dayLabels = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+  const monthShort = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  function fmtDate(ds) {
+    const dt = new Date(ds + 'T00:00:00');
+    return `${dayLabels[dt.getDay()]}, ${dt.getDate()} ${monthShort[dt.getMonth()]}`;
+  }
+
+  let listHtml = '';
+  if (upcoming.length === 0) {
+    listHtml = `<div class="sched-empty">Tidak ada jadwal ke depan</div>`;
+  } else {
+    let lastDate = '';
+    upcoming.forEach(item => {
+      const isNewDate = item.date !== lastDate;
+      if (isNewDate) {
+        const isItemToday = item.date === todayStr;
+        listHtml += `<div class="sched-date-header${isItemToday?' sched-today':''}">
+          <span class="sched-date-label">${isItemToday ? 'Hari Ini — ' : ''}${fmtDate(item.date)}</span>
+        </div>`;
+        lastDate = item.date;
+      }
+      if (item.type === 'job') {
+        const j = item.j;
+        const car = j.car && j.car !== 'TBD' ? j.car : '';
+        const plate = j.plate ? ` · ${j.plate}` : '';
+        const svc = j.service && j.service !== 'TBD' ? j.service : '';
+        const color = j.color ? ` <span class="sched-color-dot" style="background:${j.color==='putih'?'#fff':j.color==='hitam'?'#222':j.color==='silver'?'#aaa':j.color==='merah'?'#e55':j.color==='biru'?'#4af':j.color==='abu-abu'?'#888':'#ccc'};border:1px solid rgba(0,0,0,.15)"></span>` : '';
+        listHtml += `<div class="sched-item sched-item-job">
+          <div class="sched-item-left"><div class="sched-dot job-dot"></div></div>
+          <div class="sched-item-body">
+            <div class="sched-cust">${esc(j.custName||'-')}${color}</div>
+            ${car ? `<div class="sched-car">${esc(car)}${plate}${esc('')}</div>` : ''}
+            ${svc ? `<div class="sched-svc">${esc(svc)}</div>` : ''}
+          </div>
+          <div class="sched-item-right"><span class="sched-badge job-badge">Job</span></div>
+        </div>`;
+      } else {
+        const s = item.s;
+        const timeStr = s.timeStart ? (s.timeEnd ? `${s.timeStart}–${s.timeEnd}` : s.timeStart) : '';
+        const name = (s.custTitle ? s.custTitle+' ' : '') + (s.custName ? titleCase(stripTitle(s.custName)) : '');
+        listHtml += `<div class="sched-item sched-item-sched">
+          <div class="sched-item-left"><div class="sched-dot sched-dot-manual"></div></div>
+          <div class="sched-item-body">
+            ${timeStr ? `<div class="sched-time">${esc(timeStr)}</div>` : ''}
+            <div class="sched-cust">${esc(name||s.title||'-')}</div>
+            ${s.title ? `<div class="sched-svc">${esc(s.title)}</div>` : ''}
+          </div>
+          <div class="sched-item-right"><span class="sched-badge sched-badge-manual">Jadwal</span></div>
+        </div>`;
+      }
+    });
+  }
+
   cv.innerHTML = `
     <div class="cal-nav">
       <button class="cal-nav-btn" onclick="calNav(-1)">‹</button>
       <div class="cal-month">${monthNames[m]} ${y}</div>
       <button class="cal-nav-btn" onclick="calNav(1)">›</button>
     </div>
-    <div class="cal-grid" id="calGrid">${cells}</div>`;
+    <div class="cal-grid" id="calGrid">${cells}</div>
+    <div class="sched-list-section">
+      <div class="sched-list-title">Jadwal ke Depan</div>
+      <div class="sched-list">${listHtml}</div>
+    </div>`;
 };
 
 // Permanent click listener on calendarView — attached once on first tab switch
