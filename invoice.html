@@ -211,7 +211,8 @@ a.n. PT KONIG MOBIL INDONESIA</div>
         <table class="ket"><tr><td>Tipe Mobil</td><td>${esc(j.car || '-')}</td></tr>
           <tr><td>Warna</td><td>${esc(j.color ? titleCase(j.color) : '-')}</td></tr>
           <tr><td>Plat Nomor</td><td>${esc(j.plate || '-')}</td></tr>
-          ${inv.size ? `<tr><td>Ukuran</td><td>${esc(inv.size)}</td></tr>` : ''}</table>
+          ${inv.size ? `<tr><td>Ukuran</td><td>${esc(inv.size)}</td></tr>` : ''}
+          ${j.service && j.service !== 'TBD' ? `<tr><td>Layanan</td><td>${esc(j.service)}</td></tr>` : ''}</table>
         ${catatan ? `<div class="txt" style="margin-top:6px">${esc(catatan)}</div>` : ''}
         <div class="ph">Rekening Pembayaran</div>
         <div class="txt">Transfer ke:
