@@ -144,6 +144,7 @@ const isDpMode = new URLSearchParams(location.search).get('dp') === '1';
             <tr><td>Tipe Mobil</td><td>${esc(j.car)}</td></tr>
             ${j.color ? `<tr><td>Warna</td><td>${esc(titleCase(j.color))}</td></tr>` : ''}
             ${j.plate ? `<tr><td>Plat Nomor</td><td>${esc(j.plate)}</td></tr>` : ''}
+            ${j.service && j.service !== 'TBD' ? `<tr><td>Layanan</td><td>${esc(j.service)}</td></tr>` : ''}
           </table>` : `<div class="ph">Keterangan</div><div class="txt" style="color:#888">Detail kendaraan & layanan akan dikonfirmasi saat check-in.</div>`}
           <div class="ph" style="margin-top:8mm">Rekening Pembayaran</div>
           <div class="txt">Transfer ke:
