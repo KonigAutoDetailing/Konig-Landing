@@ -11,9 +11,7 @@ service cloud.firestore {
     match /konig_progress/{id} {
       // Customer cukup tahu kode/link progress mereka (baca per-dokumen)
       allow get: if true;
-      // FASE 1: query WA di halaman customer masih butuh list publik.
-      // Hapus baris ini setelah lookup WA dipindah (lihat catatan fase 2).
-      allow list: if true;
+      allow list: if isAdmin();
       allow create, delete: if isAdmin();
       // Customer hanya boleh menambah log view & kode referral, bukan data lain
       allow update: if isAdmin()

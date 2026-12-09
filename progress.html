@@ -1187,29 +1187,15 @@ window.lookupCode = async function() {
           if (custCode && String(j.code||'').trim().toUpperCase() === custCode) return true;
           return false;
         };
-        // Selalu pakai REST API untuk query WA (lebih reliable, tidak terblokir Safari ITP)
+        // Tanpa query publik: ambil job terkait lewat daftar kode (linkedCodes) yang diisi admin
         try {
-          const proj = 'konig-auto-detailing';
-          const apiKey = 'AIzaSyApef7fcfnPPjRN15L58n3D87AGnQ30_es';
-          const queryUrl = `https://firestore.googleapis.com/v1/projects/${proj}/databases/(default)/documents:runQuery?key=${apiKey}`;
-          // Query semua kemungkinan format WA yang mungkin tersimpan
-          const wa0 = '0' + waKey.slice(2); // 081218...
-          const wa62 = waKey; // 6281218...
-          const waPlus = '+' + waKey; // +6281218...
-          const makeBody = val => ({ structuredQuery: { from: [{ collectionId: 'konig_progress' }], where: { fieldFilter: { field: { fieldPath: 'wa' }, op: 'EQUAL', value: { stringValue: val } } }, limit: 500 } });
-          const fetchQuery = async (body) => {
-            const r = await fetch(queryUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-            if (!r.ok) return [];
-            const rows = await r.json();
-            return (Array.isArray(rows) ? rows : []).filter(x => x.document).map(x => x.document);
-          };
-          const allFormats = [wa0, wa62, waPlus, data.wa].filter((v,i,a) => v && a.indexOf(v)===i);
-          console.log('[KONIG] REST query WA formats:', allFormats);
-          const allResults = await Promise.all(allFormats.map(v => fetchQuery(makeBody(v))));
-          // Gabung, deduplicate by doc id
-          const seenIds = new Set();
-          const docs = allResults.flat().filter(d => { const id = d.name.split('/').pop(); if (seenIds.has(id)) return false; seenIds.add(id); return true; });
-          console.log('[KONIG] REST query hasil:', docs.length, 'docs found:', docs.map(d=>d.name.split('/').pop()));
+          const { doc: fdoc, getDoc: fget } = window._fbFns;
+          const ids = [...new Set([code, ...((Array.isArray(data.linkedCodes) ? data.linkedCodes : []))])].filter(x => x && !String(x).startsWith('_'));
+          const got = await Promise.all(ids.map(async id => {
+            if (id === code) return { name: 'x/' + id, _data: data };
+            try { const sn = await fget(fdoc(window._db, 'konig_progress', id)); return sn.exists() ? { name: 'x/' + id, _data: sn.data() } : null; } catch(e) { return null; }
+          }));
+          const docs = got.filter(Boolean);
           if (docs.length > 0) {
             const parseFs = (fields) => {
               if (!fields) return {};
@@ -1228,7 +1214,7 @@ window.lookupCode = async function() {
             docs.forEach(d => {
               const id = d.name.split('/').pop();
               if (id.startsWith('_')) return;
-              const j = parseFs(d.fields);
+              const j = d._data || parseFs(d.fields);
               sameWaJobs.push({ id, ...j });
               if (id !== code) {
                 const t = toDateObj(j.updatedAt||j.createdAt)||new Date(0);
@@ -1239,7 +1225,7 @@ window.lookupCode = async function() {
             if (newestCode !== code) {
               const newestDoc = docs.find(d => d.name.split('/').pop() === newestCode);
               if (newestDoc) {
-                const newestData = parseFs(newestDoc.fields);
+                const newestData = newestDoc._data || parseFs(newestDoc.fields);
                 // Jangan redirect jika job terbaru bukan coating tapi job saat ini adalah coating
                 const currentIsCoating = isCoatingJob(data.service);
                 const newestIsCoating = isCoatingJob(newestData.service);
@@ -1249,7 +1235,7 @@ window.lookupCode = async function() {
               }
             }
           }
-        } catch(e2) { console.warn('[KONIG] REST query error:', e2); window._sameWaJobs = null; }
+        } catch(e2) { console.warn('[KONIG] linked jobs error:', e2); window._sameWaJobs = null; }
       }
     }
 
@@ -2061,6 +2047,7 @@ window.loadJobs = async function() {
   if (window.autoCloseWashJobs) await window.autoCloseWashJobs(jobs);
 
   window._allJobs = jobs;
+  window.syncLinkedCodes && window.syncLinkedCodes(jobs);
   await loadHolidays();
 
   // Build WA → newest job code map (untuk canonical QR di job cards lama)
@@ -2095,6 +2082,38 @@ window.loadJobs = async function() {
     window.showCarHistory && window.showCarHistory();
   }
 }
+
+
+// Simpan daftar kode job milik customer yang sama (WA / kode customer) di tiap dokumen,
+// supaya halaman customer cukup baca per-dokumen dan tidak perlu query publik.
+window.syncLinkedCodes = async function(jobs) {
+  if (window._syncLinkedBusy) return; window._syncLinkedBusy = true;
+  try {
+    const { doc, updateDoc } = window._fbFns;
+    const nw = w => { let n = String(w||'').replace(/\D/g,''); if(n.startsWith('0'))n='62'+n.slice(1); else if(n.startsWith('8'))n='62'+n; return n; };
+    const parent = new Map(); const find = x => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+    const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra, rb); };
+    const byKey = new Map(); const real = jobs.filter(j => j.id && !String(j.id).startsWith('_') && (j.wa || j.code));
+    real.forEach(j => {
+      parent.set(j.id, j.id);
+      const keys = []; const w = nw(j.wa); if (w.length >= 9) keys.push('wa:' + w);
+      const c = String(j.code||'').trim().toUpperCase(); if (c) keys.push('code:' + c);
+      keys.forEach(k => { if (byKey.has(k)) union(j.id, byKey.get(k)); else byKey.set(k, j.id); });
+    });
+    const groups = new Map(); real.forEach(j => { const r = find(j.id); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(j); });
+    const todo = [];
+    groups.forEach(list => {
+      if (list.length < 2) return;
+      const ids = list.map(j => j.id).sort();
+      list.forEach(j => { const cur = (Array.isArray(j.linkedCodes) ? j.linkedCodes.slice() : []).sort(); if (JSON.stringify(cur) !== JSON.stringify(ids)) todo.push({ j, ids }); });
+    });
+    for (let i = 0; i < todo.length; i += 5) {
+      await Promise.all(todo.slice(i, i + 5).map(async ({ j, ids }) => { try { await updateDoc(doc(window._db, 'konig_progress', j.id), { linkedCodes: ids }); j.linkedCodes = ids; } catch(e) {} }));
+    }
+    if (todo.length) console.log('[KONIG] linkedCodes diperbarui:', todo.length, 'dokumen');
+  } catch(e) { console.warn('[KONIG] syncLinkedCodes gagal', e); }
+  window._syncLinkedBusy = false;
+};
 
 window._jobTab = window._jobTab || 'active';
 window.setJobTab = function(t){ window._jobTab = t; renderJobList(); };
