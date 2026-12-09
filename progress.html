@@ -4308,10 +4308,10 @@ window.savePromo = async function(){
 };
 
 // Promo otomatis per layanan (mis. graphene bulan ini). Disimpan di _config.autoPromo { layanan: persen }
-const AUTO_PROMO_SERVICES = ['Graphene Coating — Eternity','Graphene Coating — Shield','Graphene Coating — Armor'];
-window._autoPromo = { 'Graphene Coating — Eternity': 20, 'Graphene Coating — Shield': 15, 'Graphene Coating — Armor': 10 };
+const AUTO_PROMO_SERVICES = ['Prestige Coating — Sonax CC EVO','Signature Coating — Sonax CC Pro','Essential Coating — Sonax CC One','Graphene Coating — Eternity','Graphene Coating — Shield','Graphene Coating — Armor'];
+window._autoPromo = { 'Prestige Coating — Sonax CC EVO': 20, 'Signature Coating — Sonax CC Pro': 15, 'Essential Coating — Sonax CC One': 10, 'Graphene Coating — Eternity': 15, 'Graphene Coating — Shield': 10, 'Graphene Coating — Armor': 5 };
 function renderAutoPromo(){
-  document.getElementById('autoPromoBox').innerHTML = AUTO_PROMO_SERVICES.map((sv, i) => `<div class="form-row2" style="align-items:center;margin-bottom:6px"><div style="font-size:13px;color:#fff">${sv.replace('Graphene Coating — ','Graphene ')}</div><input type="text" inputmode="numeric" id="ap${i}" value="${window._autoPromo[sv] || ''}" placeholder="0" style="text-align:center"/></div>`).join('') + '<div style="font-size:11px;color:var(--muted);margin-top:2px">Diskon (%) otomatis terisi di kolom Disc invoice. Kosongkan / 0 kalau promo selesai.</div>';
+  document.getElementById('autoPromoBox').innerHTML = AUTO_PROMO_SERVICES.map((sv, i) => `<div class="form-row2" style="align-items:center;margin-bottom:6px"><div style="font-size:13px;color:#fff">${sv.replace('Graphene Coating — ','Graphene ').replace(/^(Prestige|Signature|Essential) Coating — /,'')}</div><input type="text" inputmode="numeric" id="ap${i}" value="${window._autoPromo[sv] || ''}" placeholder="0" style="text-align:center"/></div>`).join('') + '<div style="font-size:11px;color:var(--muted);margin-top:2px">Diskon (%) otomatis terisi di kolom Disc invoice. Kosongkan / 0 kalau promo selesai.</div>';
 }
 window.saveAutoPromo = async function(){
   AUTO_PROMO_SERVICES.forEach((sv, i) => { const v = Math.min(100, parseFloat(document.getElementById('ap' + i).value) || 0); window._autoPromo[sv] = v; });
