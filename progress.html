@@ -616,6 +616,7 @@
       <label>Password</label>
       <input type="password" id="adminPass" placeholder="••••••••" onkeydown="if(event.key==='Enter')adminLogin()"/>
     </div>
+    <button class="btn-login" style="background:#fff;color:#222;margin-bottom:14px" onclick="adminGoogleLogin()">Masuk dengan Google</button>
     <button class="btn-login" onclick="adminLogin()">Masuk →</button>
     <div class="login-error" id="loginError">Username atau password salah.</div>
     <div style="margin-top:20px;text-align:center">
@@ -1065,7 +1066,7 @@
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, orderBy, serverTimestamp, arrayUnion, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, reauthenticateWithCredential, EmailAuthProvider, GoogleAuthProvider, signInWithPopup, reauthenticateWithPopup } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { getStorage, ref as sRef, listAll, deleteObject, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
 
 const firebaseConfig = {
@@ -1082,9 +1083,12 @@ const db = getFirestore(app);
 window._db = db;
 const auth = getAuth(app);
 window._auth = auth;
-window._authFns = { signInWithEmailAndPassword, signOut, reauthenticateWithCredential, EmailAuthProvider };
+window._authFns = { signInWithEmailAndPassword, signOut, reauthenticateWithCredential, EmailAuthProvider, GoogleAuthProvider, signInWithPopup, reauthenticateWithPopup };
+window.ADMIN_EMAILS = ['konigmobilindonesia@gmail.com', 'konig@konigautodetailing.com'];
+window.isAdminUser = u => !!(u && u.email && window.ADMIN_EMAILS.includes(String(u.email).toLowerCase()) && (u.emailVerified || String(u.email).toLowerCase().endsWith('@konigautodetailing.com')));
 window._authReady = new Promise(res => { window._authResolve = res; });
 onAuthStateChanged(auth, u => {
+  if (u && !window.isAdminUser(u)) { signOut(auth).catch(()=>{}); u = null; }
   try { if (u) localStorage.setItem('konig_admin', '1'); else localStorage.removeItem('konig_admin'); } catch(e) {}
   if (window._authResolve) { window._authResolve(u); window._authResolve = null; }
   else if (!u && document.getElementById('screenAdmin') && document.getElementById('screenAdmin').classList.contains('active')) { showScreen('screenAdminLogin'); }
@@ -1926,6 +1930,24 @@ window.adminLogin = async function() {
   }
 }
 
+window.adminGoogleLogin = async function() {
+  const err = document.getElementById('loginError');
+  err.style.display = 'none';
+  try {
+    const { GoogleAuthProvider, signInWithPopup } = window._authFns;
+    const prov = new GoogleAuthProvider(); prov.setCustomParameters({ prompt: 'select_account' });
+    await signInWithPopup(window._auth, prov);
+    if (!window.isAdminLoggedIn()) { err.textContent = 'Akun Google ini tidak punya akses admin.'; err.style.display = 'block'; return; }
+    showScreen('screenAdmin');
+    loadJobs();
+    if (window._pendingNewCode) { const c = window._pendingNewCode; window._pendingNewCode = null; window.openNewJobModal(); document.getElementById('jobCode').value = c; }
+  } catch(e) {
+    if (e && e.code === 'auth/popup-closed-by-user') return;
+    err.textContent = 'Login Google gagal.' + (e && e.code ? ' (' + e.code + ')' : '');
+    err.style.display = 'block';
+  }
+}
+
 window.adminLogout = async function() {
   try { await window._authFns.signOut(window._auth); } catch(e) {}
   localStorage.removeItem('konig_admin');
@@ -1938,7 +1960,7 @@ window.whenAuthReady = function(cb, tries) {
   if ((tries||0) > 100) { cb(null); return; }
   setTimeout(() => window.whenAuthReady(cb, (tries||0)+1), 50);
 };
-window.isAdminLoggedIn = () => !!(window._auth && window._auth.currentUser);
+window.isAdminLoggedIn = () => !!(window._auth && window.isAdminUser(window._auth.currentUser));
 
 // ── HOLIDAYS ──
 window._holidays = new Set(); // set of 'YYYY-MM-DD' strings
@@ -2607,6 +2629,12 @@ function jobCardHtml(j) {
 async function verifyAdmin(what){
   const u = window._auth && window._auth.currentUser;
   if (!u) { alert('Sesi admin habis. Silakan login ulang.'); return false; }
+  const isGoogle = (u.providerData || []).some(p => p.providerId === 'google.com');
+  if (isGoogle) {
+    if (!confirm('Konfirmasi ' + what + '? Anda akan diminta memilih akun Google lagi.')) return false;
+    try { await window._authFns.reauthenticateWithPopup(u, new window._authFns.GoogleAuthProvider()); return true; }
+    catch(e) { alert('Verifikasi gagal. ' + what.charAt(0).toUpperCase() + what.slice(1) + ' dibatalkan.'); return false; }
+  }
   const pw = prompt('Masukkan password admin untuk ' + what + ':');
   if (pw === null) return false;
   try {

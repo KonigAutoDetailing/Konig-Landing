@@ -5,7 +5,11 @@ service cloud.firestore {
     // Hanya akun admin KONIG yang login via Firebase Authentication
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email == 'konig@konigautodetailing.com';
+        && (
+          request.auth.token.email == 'konig@konigautodetailing.com'
+          || (request.auth.token.email == 'konigmobilindonesia@gmail.com'
+              && request.auth.token.email_verified == true)
+        );
     }
 
     match /konig_progress/{id} {
