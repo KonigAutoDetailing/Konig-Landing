@@ -2107,10 +2107,17 @@ window.syncLinkedCodes = async function(jobs) {
       const ids = list.map(j => j.id).sort();
       list.forEach(j => { const cur = (Array.isArray(j.linkedCodes) ? j.linkedCodes.slice() : []).sort(); if (JSON.stringify(cur) !== JSON.stringify(ids)) todo.push({ j, ids }); });
     });
+    let okN = 0, failN = 0, lastErr = '';
     for (let i = 0; i < todo.length; i += 5) {
-      await Promise.all(todo.slice(i, i + 5).map(async ({ j, ids }) => { try { await updateDoc(doc(window._db, 'konig_progress', j.id), { linkedCodes: ids }); j.linkedCodes = ids; } catch(e) {} }));
+      await Promise.all(todo.slice(i, i + 5).map(async ({ j, ids }) => { try { await updateDoc(doc(window._db, 'konig_progress', j.id), { linkedCodes: ids }); j.linkedCodes = ids; okN++; } catch(e) { failN++; lastErr = (e.code||'') + ' ' + (e.message||e); console.warn('[KONIG] linkedCodes gagal untuk', j.id, e); } }));
     }
-    if (todo.length) console.log('[KONIG] linkedCodes diperbarui:', todo.length, 'dokumen');
+    if (todo.length) {
+      console.log('[KONIG] linkedCodes diperbarui:', okN, 'berhasil,', failN, 'gagal');
+      const b = document.createElement('div');
+      b.style.cssText = 'position:fixed;bottom:8px;left:8px;right:8px;z-index:99999;background:#222;color:#fff;font:12px sans-serif;padding:8px 12px;border-radius:8px;border:1px solid #7c5cff';
+      b.textContent = 'Sinkron kode customer: ' + okN + ' berhasil, ' + failN + ' gagal' + (lastErr ? ' — ' + lastErr : '') + ' (ketuk untuk tutup)';
+      b.onclick = () => b.remove(); document.body.appendChild(b);
+    }
   } catch(e) { console.warn('[KONIG] syncLinkedCodes gagal', e); }
   window._syncLinkedBusy = false;
 };
