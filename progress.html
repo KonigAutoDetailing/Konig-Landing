@@ -1935,6 +1935,7 @@ window.adminLogin = async function() {
     loadJobs();
     if (window._pendingNewCode) { const c = window._pendingNewCode; window._pendingNewCode = null; window.openNewJobModal(); document.getElementById('jobCode').value = c; }
   } catch(e) {
+    err.textContent = 'Username atau password salah.' + (e && e.code ? ' (' + e.code + ')' : '');
     err.style.display = 'block';
   }
 }
