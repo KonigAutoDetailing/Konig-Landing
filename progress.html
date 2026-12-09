@@ -640,12 +640,10 @@
       <button type="button" class="job-tab active" id="tabActive" onclick="setJobTab('active')">Aktif <span id="cntActive">0</span></button>
       <button type="button" class="job-tab" id="tabHistory" onclick="setJobTab('history')">History <span id="cntHistory">0</span></button>
       <button type="button" class="job-tab" id="tabCalendar" onclick="setJobTab('calendar')">📅 Jadwal</button>
-      <button type="button" class="job-tab" id="tabReminders" onclick="setJobTab('reminders')">🔔 Reminder <span id="cntReminders">0</span></button>
     </div>
     <input type="search" id="histSearch" class="hist-search" placeholder="Cari plat, nama, mobil, coating, kode..." oninput="renderJobList()" style="display:none">
     <div id="jobsList"></div>
     <div id="calendarView" style="display:none"></div>
-    <div id="remindersView" style="display:none"></div>
   </div>
 </div>
 
@@ -2507,14 +2505,11 @@ window.renderJobList = function(){
   document.getElementById('tabActive').classList.toggle('active', tab === 'active');
   document.getElementById('tabHistory').classList.toggle('active', tab === 'history');
   document.getElementById('tabCalendar').classList.toggle('active', tab === 'calendar');
-  document.getElementById('tabReminders').classList.toggle('active', tab === 'reminders');
   const search = document.getElementById('histSearch');
   search.style.display = tab === 'history' ? 'block' : 'none';
-  document.getElementById('jobsList').style.display = (tab === 'calendar' || tab === 'reminders') ? 'none' : '';
+  document.getElementById('jobsList').style.display = (tab === 'calendar') ? 'none' : '';
   document.getElementById('calendarView').style.display = tab === 'calendar' ? 'block' : 'none';
-  document.getElementById('remindersView').style.display = tab === 'reminders' ? 'block' : 'none';
   if (tab === 'calendar') { ensureCalListener(); renderCalendar(); return; }
-  if (tab === 'reminders') { renderRemindersView(); return; }
   let shown = tab === 'active' ? active : history;
   const q = tab === 'history' ? search.value.trim().toUpperCase().replace(/\s+/g,'') : '';
   if (q) shown = shown.filter(j => [j.id, j.plate, j.custName, j.car, j.color, j.wa, j.service].join(' ').toUpperCase().replace(/\s+/g,'').includes(q));
@@ -2570,7 +2565,7 @@ function jobCardHtml(j) {
           <div class="job-prog-bg"><div class="job-prog-fill" style="width:${pct}%"></div></div>
           <div class="job-pct-label">${pct}% — ${statusName}</div>
         </div>
-        ${j._vi != null || (isDone && isLunas(j)) ? `<div class="job-actions"><button class="btn-sm btn-qr" onclick="openCustomerView('${canonCode}', '${j.wa||''}')">👁 Customer View</button>${j._vi == null ? `<button class="btn-sm btn-qr" onclick="showQR('${canonCode}', '${j.car || ''}', '${j.wa||''}')">📱 QR / Link</button>` : ''}${j.invoice ? `<a class="btn-sm btn-inv" href="/invoice?code=${j.id}${j._vi != null ? '&v=' + j._vi : ''}&a=1" target="_blank">📄 Invoice</a>` : '<span class="lock-note">Tanpa invoice</span>'}${lunasBtn(j)}<span class="lock-note">🔒 Terkunci</span><button class="btn-sm" style="background:${j.reviewed ? 'rgba(250,204,21,.15)' : 'transparent'};color:${j.reviewed ? '#facc15' : 'var(--muted)'};border:1px solid ${j.reviewed ? 'rgba(250,204,21,.5)' : 'var(--border)'}" onclick="toggleReviewedDirect('${j.id}', this)">${j.reviewed ? '⭐ Sudah Review' : '⭐ Mark Reviewed'}</button><button class="btn-sm" style="background:#7B2FBE;color:#fff" onclick="openReminderModal('${j.id}')">⏰ Reminder</button><button class="btn-sm" style="color:#f87171" onclick="deleteVisit('${j.id}', ${j._vi == null ? 'null' : j._vi})">🗑️ Hapus kunjungan</button></div>` : `<div class="job-actions">
+        ${j._vi != null || (isDone && isLunas(j)) ? `<div class="job-actions"><button class="btn-sm btn-qr" onclick="openCustomerView('${canonCode}', '${j.wa||''}')">👁 Customer View</button>${j._vi == null ? `<button class="btn-sm btn-qr" onclick="showQR('${canonCode}', '${j.car || ''}', '${j.wa||''}')">📱 QR / Link</button>` : ''}${j.invoice ? `<a class="btn-sm btn-inv" href="/invoice?code=${j.id}${j._vi != null ? '&v=' + j._vi : ''}&a=1" target="_blank">📄 Invoice</a>` : '<span class="lock-note">Tanpa invoice</span>'}${lunasBtn(j)}<span class="lock-note">🔒 Terkunci</span><button class="btn-sm" style="background:${j.reviewed ? 'rgba(250,204,21,.15)' : 'transparent'};color:${j.reviewed ? '#facc15' : 'var(--muted)'};border:1px solid ${j.reviewed ? 'rgba(250,204,21,.5)' : 'var(--border)'}" onclick="toggleReviewedDirect('${j.id}', this)">${j.reviewed ? '⭐ Sudah Review' : '⭐ Mark Reviewed'}</button><button class="btn-sm" style="color:#f87171" onclick="deleteVisit('${j.id}', ${j._vi == null ? 'null' : j._vi})">🗑️ Hapus kunjungan</button></div>` : `<div class="job-actions">
           ${j.dp && !j.checkedInAt ? `<button class="btn-sm btn-edit" style="opacity:.35;cursor:not-allowed" title="Konfirmasi check-in dulu sebelum update progress" disabled>✏️ Update Progress</button>` : `<button class="btn-sm btn-edit" onclick="openEditJobModal('${j.id}')">✏️ Update Progress</button>`}
           <button class="btn-sm btn-qr" onclick="showQR('${canonCode}', '${j.car || ''}', '${j.wa||''}')">📱 QR / Link</button>
           <a class="btn-sm btn-inspect" href="/inspection?code=${j.id}" target="_blank">🔍 Inspeksi</a>
@@ -2585,7 +2580,6 @@ function jobCardHtml(j) {
           ${isDone ? `<button class="btn-sm" style="color:#f87171" onclick="deleteVisit('${j.id}', null)">🗑️ Hapus kunjungan</button>` : ''}
           ${isDone && !j.locked ? `<button class="btn-sm" style="color:#fb923c;border-color:rgba(251,146,60,.4)" onclick="reopenJob('${j.id}')">↩ Batalkan Selesai</button>` : ''}
           ${isDone ? `<button class="btn-sm" style="background:${j.locked?'rgba(74,222,128,.12)':'rgba(248,113,113,.12)'};color:${j.locked?'#4ade80':'#f87171'};border:1px solid ${j.locked?'rgba(74,222,128,.4)':'rgba(248,113,113,.4)'}" onclick="toggleCodeLock('${j.id}', ${!!j.locked})">${j.locked ? '🔓 Unlock Kode' : '🔒 Lock Kode'}</button>` : ''}
-          <button class="btn-sm" style="background:#7B2FBE;color:#fff" onclick="openReminderModal('${j.id}')">⏰ Reminder</button>
         </div>`}
       </div>
       <div class="badge-row">
