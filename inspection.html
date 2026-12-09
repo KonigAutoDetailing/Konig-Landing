@@ -304,6 +304,7 @@
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
 
 const app = initializeApp({
@@ -315,6 +316,9 @@ const app = initializeApp({
   appId: "1:235399414542:web:bd9a2f3ed88f4ea36bcd5f"
 });
 const db = getFirestore(app);
+// Halaman ini khusus admin/workshop: wajib sudah login (sesi dibagi dengan /progress)
+const _admin = await new Promise(r => { const off = onAuthStateChanged(getAuth(app), u => { off(); r(u); }); });
+if (!_admin) { location.replace('/progress?admin=1'); await new Promise(() => {}); }
 const storage = getStorage(app);
 storage.maxUploadRetryTime = 15000; // jangan muter lama kalau koneksi ke storage gagal
 

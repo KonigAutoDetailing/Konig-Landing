@@ -1065,6 +1065,7 @@
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, orderBy, serverTimestamp, arrayUnion, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { getStorage, ref as sRef, listAll, deleteObject, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
 
 const firebaseConfig = {
@@ -1079,6 +1080,15 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 window._db = db;
+const auth = getAuth(app);
+window._auth = auth;
+window._authFns = { signInWithEmailAndPassword, signOut, reauthenticateWithCredential, EmailAuthProvider };
+window._authReady = new Promise(res => { window._authResolve = res; });
+onAuthStateChanged(auth, u => {
+  try { if (u) localStorage.setItem('konig_admin', '1'); else localStorage.removeItem('konig_admin'); } catch(e) {}
+  if (window._authResolve) { window._authResolve(u); window._authResolve = null; }
+  else if (!u && document.getElementById('screenAdmin') && document.getElementById('screenAdmin').classList.contains('active')) { showScreen('screenAdminLogin'); }
+});
 window._fbFns = { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, orderBy, serverTimestamp, arrayUnion, deleteField };
 window._storage = getStorage(app);
 try { window._storage.maxOperationRetryTime = 10000; window._storage.maxUploadRetryTime = 60000; } catch(e) {}
@@ -1157,7 +1167,7 @@ window.lookupCode = async function() {
     const snap = await getDoc(doc(window._db, 'konig_progress', code));
     if (!snap.exists()) {
       // QR belum terpakai → form kendaraan baru (wajib login admin dulu)
-      if (!localStorage.getItem('konig_admin')) { window._pendingNewCode = code; showScreen('screenAdminLogin'); return; }
+      if (!window.isAdminLoggedIn()) { window._pendingNewCode = code; showScreen('screenAdminLogin'); return; }
       showScreen('screenAdmin');
       loadJobs();
       window.openNewJobModal();
@@ -1910,25 +1920,38 @@ function formatReminderDate(dateStr, today) {
 }
 
 // ── ADMIN LOGIN ──
-window.adminLogin = function() {
+window.ADMIN_EMAIL_DOMAIN = '@konigautodetailing.com';
+window.adminLogin = async function() {
   const user = document.getElementById('adminUser').value.trim().toLowerCase();
   const pass = document.getElementById('adminPass').value;
-  document.getElementById('loginError').style.display = 'none';
-
-  if (user === 'konig' && pass === ADMIN_PW) {
-    localStorage.setItem('konig_admin', '1');
+  const err = document.getElementById('loginError');
+  err.style.display = 'none';
+  if (!user || !pass || !window._auth) { err.style.display = 'block'; return; }
+  try {
+    const email = user.includes('@') ? user : user + window.ADMIN_EMAIL_DOMAIN;
+    await window._authFns.signInWithEmailAndPassword(window._auth, email, pass);
+    document.getElementById('adminPass').value = '';
     showScreen('screenAdmin');
     loadJobs();
     if (window._pendingNewCode) { const c = window._pendingNewCode; window._pendingNewCode = null; window.openNewJobModal(); document.getElementById('jobCode').value = c; }
-  } else {
-    document.getElementById('loginError').style.display = 'block';
+  } catch(e) {
+    err.style.display = 'block';
   }
 }
 
-window.adminLogout = function() {
+window.adminLogout = async function() {
+  try { await window._authFns.signOut(window._auth); } catch(e) {}
   localStorage.removeItem('konig_admin');
   showScreen('screenEnter');
 }
+
+// Jalankan cb setelah status login Firebase siap
+window.whenAuthReady = function(cb, tries) {
+  if (window._authReady) { window._authReady.then(cb); return; }
+  if ((tries||0) > 100) { cb(null); return; }
+  setTimeout(() => window.whenAuthReady(cb, (tries||0)+1), 50);
+};
+window.isAdminLoggedIn = () => !!(window._auth && window._auth.currentUser);
 
 // ── HOLIDAYS ──
 window._holidays = new Set(); // set of 'YYYY-MM-DD' strings
@@ -2555,13 +2578,20 @@ function jobCardHtml(j) {
 
 
 
-const ADMIN_PW = '6406506';
-// Verifikasi password admin sebelum aksi yang tidak bisa dibatalkan
-function verifyAdmin(what){
+// Verifikasi ulang password admin (via Firebase Auth) sebelum aksi yang tidak bisa dibatalkan
+async function verifyAdmin(what){
+  const u = window._auth && window._auth.currentUser;
+  if (!u) { alert('Sesi admin habis. Silakan login ulang.'); return false; }
   const pw = prompt('Masukkan password admin untuk ' + what + ':');
   if (pw === null) return false;
-  if (pw !== ADMIN_PW) { alert('Password salah. ' + what.charAt(0).toUpperCase() + what.slice(1) + ' dibatalkan.'); return false; }
-  return true;
+  try {
+    const { reauthenticateWithCredential, EmailAuthProvider } = window._authFns;
+    await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw));
+    return true;
+  } catch(e) {
+    alert('Password salah. ' + what.charAt(0).toUpperCase() + what.slice(1) + ' dibatalkan.');
+    return false;
+  }
 }
 // ── TANDAI LUNAS LANGSUNG DARI KARTU ──
 function custReviewed(j){ if (j.reviewed) return true; const w = normWa(j.wa || ''); return !!w && (window._allJobs || []).some(o => o.reviewed && normWa(o.wa || '') === w); }
@@ -2602,7 +2632,7 @@ window.deleteVisit = async function(id, vi, activeOnly){
   }
   if (!activeOnly) {
     if (!confirm('Hapus kunjungan ' + label + ' dari history ' + (j.plate || id) + '? Tidak bisa dibatalkan.')) return;
-    if (!verifyAdmin('menghapus kunjungan')) return;
+    if (!(await verifyAdmin('menghapus kunjungan'))) return;
   }
   const { doc, updateDoc } = window._fbFns;
   const inv = target.invoice || null;
@@ -3435,7 +3465,7 @@ window.openWaUpdate = async function(onlyId){
 };
 // Buka otomatis lewat link ?update=sore (dari notifikasi jam 16:00)
 if (new URLSearchParams(location.search).get('update') === 'sore') {
-  window.addEventListener('load', () => setTimeout(() => { if (localStorage.getItem('konig_admin')) window.openWaUpdate(); }, 1500));
+  window.addEventListener('load', () => setTimeout(() => { if (window.isAdminLoggedIn()) window.openWaUpdate(); }, 1500));
 }
 
 // ── SCAN QR DI DALAM APP ──
@@ -3708,7 +3738,7 @@ window.deleteJob = async function(){
   }
   if (!confirm('Hapus ' + (car.trim() || 'mobil ini') + ' (kode ' + id + ')?\n\nSemua data, progres, catatan, dan foto inspeksi mobil ini akan terhapus PERMANEN dan tidak bisa dikembalikan.')) return;
   // Password hanya untuk data yang sudah jadi history (mobil sudah selesai)
-  if (!active && !verifyAdmin('menghapus mobil')) return;
+  if (!active && !(await verifyAdmin('menghapus mobil'))) return;
   const btn = document.getElementById('btnDeleteJob');
   btn.textContent = 'Menghapus...'; btn.disabled = true;
   try {
@@ -5118,12 +5148,10 @@ window.showScreen = function(id) {
 
 window.showAdmin = function(e) {
   e.preventDefault();
-  if (localStorage.getItem('konig_admin')) {
-    showScreen('screenAdmin');
-    loadJobs();
-  } else {
-    showScreen('screenAdminLogin');
-  }
+  whenAuthReady(u => {
+    if (u) { showScreen('screenAdmin'); loadJobs(); }
+    else showScreen('screenAdminLogin');
+  });
 }
 
 window.openModal = (id) => document.getElementById(id).classList.add('open');
@@ -5165,12 +5193,10 @@ if (urlCode) {
   };
   waitFirebase(() => window.lookupCode());
 } else if (isAdmin || localStorage.getItem('konig_admin')) {
-  if (localStorage.getItem('konig_admin')) {
-    showScreen('screenAdmin');
-    loadJobs();
-  } else {
-    showScreen('screenAdminLogin');
-  }
+  whenAuthReady(u => {
+    if (u) { showScreen('screenAdmin'); loadJobs(); }
+    else showScreen('screenAdminLogin');
+  });
 }
 
 </script>
