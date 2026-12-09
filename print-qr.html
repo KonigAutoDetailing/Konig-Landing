@@ -154,6 +154,7 @@
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getFirestore, collection, getDocs } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 
 const app = initializeApp({
   apiKey: "AIzaSyApef7fcfnPPjRN15L58n3D87AGnQ30_es",
@@ -164,6 +165,9 @@ const app = initializeApp({
   appId: "1:235399414542:web:bd9a2f3ed88f4ea36bcd5f"
 });
 const db = getFirestore(app);
+// Hanya admin yang login boleh membuka halaman ini
+const _admin = await new Promise(r => { const off = onAuthStateChanged(getAuth(app), u => { off(); r(u); }); });
+if (!_admin) { location.replace('/progress?admin=1'); await new Promise(() => {}); }
 
 // Load all used codes from Firestore
 let usedCodes = new Set();
