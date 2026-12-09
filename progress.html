@@ -1222,6 +1222,12 @@ window.lookupCode = async function() {
               }
             });
             window._sameWaJobs = sameWaJobs;
+            if (/[?&]debug=1/.test(location.search)) {
+              const b = document.createElement('div');
+              b.style.cssText = 'position:fixed;bottom:8px;left:8px;right:8px;z-index:99999;background:#222;color:#fff;font:12px sans-serif;padding:8px 12px;border-radius:8px;border:1px solid #7c5cff;word-break:break-all';
+              b.textContent = 'DEBUG linked=' + JSON.stringify(data.linkedCodes||null) + ' | dibaca=' + sameWaJobs.map(x => x.id + '[' + (x.service||'?') + ' @ ' + (toDateObj(x.updatedAt||x.createdAt)||'-') + ']').join(' ; ') + ' | newest=' + newestCode;
+              document.body.appendChild(b);
+            }
             if (newestCode !== code) {
               const newestDoc = docs.find(d => d.name.split('/').pop() === newestCode);
               if (newestDoc) {
