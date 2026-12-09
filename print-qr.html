@@ -167,7 +167,7 @@ const app = initializeApp({
 const db = getFirestore(app);
 // Hanya admin yang login boleh membuka halaman ini
 const _admin = await new Promise(r => { const off = onAuthStateChanged(getAuth(app), u => { off(); r(u); }); });
-if (!_admin || !(_admin.email && ['konigmobilindonesia@gmail.com','konig@konigautodetailing.com'].includes(_admin.email.toLowerCase()))) { location.replace('/progress?admin=1'); await new Promise(() => {}); }
+if (!_admin || !(_admin.email && ['konigmobilindonesia@gmail.com'].includes(_admin.email.toLowerCase()))) { location.replace('/progress?admin=1'); await new Promise(() => {}); }
 
 // Load all used codes from Firestore
 let usedCodes = new Set();

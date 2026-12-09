@@ -318,7 +318,7 @@ const app = initializeApp({
 const db = getFirestore(app);
 // Halaman ini khusus admin/workshop: wajib sudah login (sesi dibagi dengan /progress)
 const _admin = await new Promise(r => { const off = onAuthStateChanged(getAuth(app), u => { off(); r(u); }); });
-if (!_admin || !(_admin.email && ['konigmobilindonesia@gmail.com','konig@konigautodetailing.com'].includes(_admin.email.toLowerCase()))) { location.replace('/progress?admin=1'); await new Promise(() => {}); }
+if (!_admin || !(_admin.email && ['konigmobilindonesia@gmail.com'].includes(_admin.email.toLowerCase()))) { location.replace('/progress?admin=1'); await new Promise(() => {}); }
 const storage = getStorage(app);
 storage.maxUploadRetryTime = 15000; // jangan muter lama kalau koneksi ke storage gagal
 
