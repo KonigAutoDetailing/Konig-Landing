@@ -3310,6 +3310,8 @@ window.openMergeJobs = function(){
     <label style="font-size:.8rem;color:#94a3b8">Kode QR baru (stiker yang belum terpakai)</label>
     <input id="_mg_new" placeholder="contoh: ${free[0]}" style="width:100%;box-sizing:border-box;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:8px 10px;margin:4px 0 6px;text-transform:uppercase">
     <div style="font-size:.75rem;color:#94a3b8;margin-bottom:12px">Kode kosong berikutnya: ${free.map(c => `<a href="#" data-c="${c}" style="color:#7dd3fc;margin-right:8px">${c}</a>`).join('')}<br>Pastikan stikernya benar-benar ada di tangan Anda.</div>
+    <label style="font-size:.8rem;color:#94a3b8">Kunjungan lama yang hilang (opsional)</label>
+    <div style="display:flex;gap:6px;margin:4px 0 12px"><input id="_mg_mdate" type="date" style="flex:1;box-sizing:border-box;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:6px 10px"><input id="_mg_msvc" placeholder="Layanan, mis. Premium Wash" style="flex:2;box-sizing:border-box;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:6px 10px"></div>
     <div id="_mg_out" style="font-size:.82rem;line-height:1.5;white-space:pre-wrap;margin-bottom:12px"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end">
       <button id="_mg_cancel" style="background:#334155;color:#e2e8f0;border:none;border-radius:8px;padding:8px 14px;cursor:pointer">Tutup</button>
@@ -3368,6 +3370,9 @@ window.openMergeJobs = function(){
       const asVisit = d => { const v = { service: d.service || '', car: d.car || '', color: d.color || '', plate: d.plate || '', note: d.note || '', custTitle: d.custTitle || '', custName: d.custName || '', wa: d.wa || '', createdAt: d.createdAt || null, doneAt: d.doneAt || null, invoice: d.invoice || null }; if (d.inspection) v.inspection = d.inspection; return v; };
       let visits = [...(main.d.visits || [])];
       others.forEach(o => { visits.push(...(o.d.visits || [])); visits.push(asVisit(o.d)); });
+      { const md = ov.querySelector('#_mg_mdate').value, ms = ov.querySelector('#_mg_msvc').value.trim();
+        if (md && ms) { const iso = new Date(md + 'T10:00:00+07:00').toISOString(); const m = main.d;
+          visits.push({ service: ms, car: m.car || '', color: m.color || '', plate: m.plate || '', note: 'Dimasukkan manual (data lama)', custTitle: m.custTitle || '', custName: m.custName || '', wa: m.wa || '', createdAt: iso, doneAt: iso, invoice: null }); } }
       visits.sort((a, b) => (dt(a.createdAt || a.doneAt)) - (dt(b.createdAt || b.doneAt)));
       { const seen = new Set(); visits = visits.filter(v => { const day = (toDateObj(v.createdAt || v.doneAt) || new Date(0)).toISOString().slice(0, 10); const k = (v.invoice && v.invoice.no) ? 'inv:' + v.invoice.no : 'd:' + day + '|' + String(v.service || '').toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); }
       const data = { ...main.d }; delete data.linkedCodes;
