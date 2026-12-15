@@ -3364,6 +3364,10 @@ window.openMergeJobs = function(){
   $('_mg_go').onclick = async () => {
     if (!plan) return;
     const out = $('_mg_out'); const btn = $('_mg_go'); btn.disabled = true; btn.style.opacity = '.4';
+    const delList = plan.docs.filter(x => x.id !== plan.target);
+    if (delList.length && !(await verifyAdmin('menggabung dan menghapus kode lama (' + delList.map(x => x.id).join(', ') + ')'))) {
+      out.style.color = '#f87171'; out.textContent = 'Dibatalkan. Belum ada data yang diubah.'; btn.disabled = false; btn.style.opacity = '1'; return;
+    }
     try {
       const { doc, getDoc, setDoc, deleteDoc, serverTimestamp } = window._fbFns;
       const { main, others, target } = plan;
@@ -3386,10 +3390,6 @@ window.openMergeJobs = function(){
       const toDelete = plan.docs.filter(x => x.id !== target);
       const chk = await getDoc(doc(window._db, 'konig_progress', target));
       if (!chk.exists() || (chk.data().visits || []).length !== visits.length) throw new Error('Verifikasi kode baru gagal. Kode lama belum dihapus.');
-      out.textContent = 'Kode ' + target + ' tersimpan dan terverifikasi. Menunggu konfirmasi hapus kode lama…';
-      if (!(await verifyAdmin('menghapus kode lama (' + toDelete.map(x => x.id).join(', ') + ')'))) {
-        out.textContent = 'Kode ' + target + ' sudah dibuat, tapi penghapusan kode lama dibatalkan. Kode lama masih ada.'; loadJobs(); return;
-      }
       for (const x of toDelete) await deleteDoc(doc(window._db, 'konig_progress', x.id));
       out.style.color = '#4ade80'; out.textContent = '✅ Selesai. Semua riwayat sekarang ada di ' + target + '. Kode lama sudah dihapus. Tempel stiker QR ' + target + ' di mobilnya.';
       loadJobs();
