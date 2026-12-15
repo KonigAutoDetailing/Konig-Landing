@@ -3331,19 +3331,20 @@ window.openMergeJobs = function(){
       const target = $('_mg_new').value.trim().toUpperCase();
       if (src.length < 2) throw new Error('Isi minimal 2 kode lama.');
       if (!target || target.startsWith('_')) throw new Error('Isi kode QR baru.');
-      if (src.includes(target)) throw new Error('Kode baru tidak boleh sama dengan kode lama.');
-      if ((await getDoc(doc(window._db, 'konig_progress', target))).exists()) throw new Error('Kode ' + target + ' sudah terpakai. Pilih kode lain.');
+      const keepTarget = src.includes(target);
+      if (!keepTarget && (await getDoc(doc(window._db, 'konig_progress', target))).exists()) throw new Error('Kode ' + target + ' sudah terpakai. Pilih kode lain, atau masukkan kode itu juga di kolom kode lama kalau memang mau dijadikan kode final.');
       const docs = [];
       for (const id of src) { const sn = await getDoc(doc(window._db, 'konig_progress', id)); if (!sn.exists()) throw new Error('Kode ' + id + ' tidak ditemukan.'); docs.push({ id, d: sn.data() }); }
       const isDone = d => (d.doneSteps || []).includes('done') || d.activeStep === 'done';
       const undone = docs.filter(x => !isDone(x.d));
       if (undone.length > 1) throw new Error('Ada ' + undone.length + ' job yang belum selesai. Selesaikan atau batalkan dulu sampai tinggal satu.');
-      const main = undone.length ? undone[0] : docs.slice().sort((a, b) => dt(b.d.createdAt) - dt(a.d.createdAt))[0];
+      const main = keepTarget ? docs.find(x => x.id === target) : (undone.length ? undone[0] : docs.slice().sort((a, b) => dt(b.d.createdAt) - dt(a.d.createdAt))[0]);
+      if (keepTarget && undone.length && undone[0] !== main) throw new Error('Ada job aktif (' + undone[0].id + ') yang bukan kode final. Jadikan kode aktif itu sebagai kode final.');
       const others = docs.filter(x => x !== main);
       const plates = new Set(docs.map(x => String(x.d.plate || '').replace(/\s/g, '').toUpperCase()).filter(Boolean));
-      plan = { main, others, target, docs };
+      plan = { main, others, target, docs, keepTarget };
       out.textContent = docs.map(x => (x === main ? '★ UTAMA  ' : '   riwayat ') + x.id + ' · ' + (x.d.custName || '-') + ' · ' + (x.d.car || '-') + ' ' + (x.d.plate || '') + ' · ' + (x.d.service || '-') + ' · ' + fmt(x.d.createdAt) + ' · ' + (isDone(x.d) ? 'selesai' : 'aktif')).join('\n')
-        + '\n\nHasil: 1 kode baru ' + target + ' berisi job utama + ' + (docs.length - 1) + ' kunjungan riwayat. Kode lama (' + src.join(', ') + ') akan dihapus.'
+        + '\n\nHasil: kode ' + target + (keepTarget ? ' (sudah ada) ' : ' (baru) ') + 'berisi job utama + riwayat dari kode lainnya (kunjungan yang sama otomatis tidak dobel). Kode yang akan dihapus: ' + docs.filter(x => !(keepTarget && x.id === target)).map(x => x.id).join(', ') + '.'
         + (plates.size > 1 ? '\n\n⚠️ Plat nomornya berbeda-beda: ' + [...plates].join(', ') + '. Pastikan memang mobil yang sama.' : '');
       $('_mg_go').disabled = false; $('_mg_go').style.opacity = '1';
     } catch (e) { out.style.color = '#f87171'; out.textContent = e.message || String(e); }
@@ -3358,6 +3359,7 @@ window.openMergeJobs = function(){
       let visits = [...(main.d.visits || [])];
       others.forEach(o => { visits.push(...(o.d.visits || [])); visits.push(asVisit(o.d)); });
       visits.sort((a, b) => (dt(a.createdAt || a.doneAt)) - (dt(b.createdAt || b.doneAt)));
+      { const seen = new Set(); visits = visits.filter(v => { const day = (toDateObj(v.createdAt || v.doneAt) || new Date(0)).toISOString().slice(0, 10); const k = (v.invoice && v.invoice.no) ? 'inv:' + v.invoice.no : 'd:' + day + '|' + String(v.service || '').toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); }
       const data = { ...main.d }; delete data.linkedCodes;
       data.visits = visits; data.updatedAt = serverTimestamp();
       const vm = new Map(); plan.docs.forEach(x => (x.d.vouchers || []).forEach(v => { if (v && v.code && !vm.has(v.code)) vm.set(v.code, v); }));
@@ -3366,13 +3368,14 @@ window.openMergeJobs = function(){
       const tv = plan.docs.flatMap(x => Array.isArray(x.d.trackViews) ? x.d.trackViews : []); if (tv.length) data.trackViews = tv;
       out.style.color = '#e2e8f0'; out.textContent = 'Menyimpan kode baru…';
       await setDoc(doc(window._db, 'konig_progress', target), data);
+      const toDelete = plan.docs.filter(x => x.id !== target);
       const chk = await getDoc(doc(window._db, 'konig_progress', target));
       if (!chk.exists() || (chk.data().visits || []).length !== visits.length) throw new Error('Verifikasi kode baru gagal. Kode lama belum dihapus.');
       out.textContent = 'Kode ' + target + ' tersimpan dan terverifikasi. Menunggu konfirmasi hapus kode lama…';
-      if (!(await verifyAdmin('menghapus kode lama (' + plan.docs.map(x => x.id).join(', ') + ')'))) {
+      if (!(await verifyAdmin('menghapus kode lama (' + toDelete.map(x => x.id).join(', ') + ')'))) {
         out.textContent = 'Kode ' + target + ' sudah dibuat, tapi penghapusan kode lama dibatalkan. Kode lama masih ada.'; loadJobs(); return;
       }
-      for (const x of plan.docs) await deleteDoc(doc(window._db, 'konig_progress', x.id));
+      for (const x of toDelete) await deleteDoc(doc(window._db, 'konig_progress', x.id));
       out.style.color = '#4ade80'; out.textContent = '✅ Selesai. Semua riwayat sekarang ada di ' + target + '. Kode lama sudah dihapus. Tempel stiker QR ' + target + ' di mobilnya.';
       loadJobs();
     } catch (e) { out.style.color = '#f87171'; out.textContent = 'Gagal: ' + (e.message || e); }
