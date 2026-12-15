@@ -3305,6 +3305,7 @@ window.openMergeJobs = function(){
   ov.innerHTML = `<div style="background:#1e1e2e;border:1px solid #0ea5e9;border-radius:12px;padding:20px;width:min(460px,100%);max-height:92vh;overflow:auto;color:#e2e8f0;font-family:inherit">
     <div style="font-weight:700;font-size:1rem;margin-bottom:12px">🔗 Gabung Job ke 1 Kode</div>
     <label style="font-size:.8rem;color:#94a3b8">Kode lama yang digabung (pisahkan koma)</label>
+    <div style="display:flex;gap:6px;margin:4px 0"><input id="_mg_plate" placeholder="plat, mis. B 7JF" style="flex:1;box-sizing:border-box;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:6px 10px;text-transform:uppercase"><button id="_mg_find" style="background:#334155;color:#e2e8f0;border:none;border-radius:8px;padding:6px 12px;cursor:pointer">Cari otomatis</button></div>
     <input id="_mg_src" placeholder="contoh: T8LH4E, HWD3CY" style="width:100%;box-sizing:border-box;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:8px 10px;margin:4px 0 12px;text-transform:uppercase">
     <label style="font-size:.8rem;color:#94a3b8">Kode QR baru (stiker yang belum terpakai)</label>
     <input id="_mg_new" placeholder="contoh: ${free[0]}" style="width:100%;box-sizing:border-box;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:8px 10px;margin:4px 0 6px;text-transform:uppercase">
@@ -3319,6 +3320,15 @@ window.openMergeJobs = function(){
   const $ = id => ov.querySelector('#' + id);
   ov.querySelectorAll('a[data-c]').forEach(a => a.onclick = e => { e.preventDefault(); $('_mg_new').value = a.dataset.c; });
   $('_mg_cancel').onclick = () => ov.remove();
+  $('_mg_find').onclick = () => {
+    const nrm = x => String(x || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+    const q = nrm($('_mg_plate').value); if (!q) { $('_mg_out').textContent = 'Isi plat dulu.'; return; }
+    const hit = (window._allJobs || []).filter(j => j.id && !String(j.id).startsWith('_') && nrm(j.plate) === q);
+    hit.sort((a, b) => dt(a.createdAt) - dt(b.createdAt));
+    $('_mg_src').value = hit.map(j => j.id).join(', ');
+    $('_mg_out').style.color = '#e2e8f0';
+    $('_mg_out').textContent = hit.length ? hit.length + ' kode ditemukan untuk plat itu:\n' + hit.map(j => j.id + ' · ' + (j.custName || '-') + ' · ' + (j.service || '-') + ' · ' + fmt(j.createdAt)).join('\n') : 'Tidak ada job dengan plat itu.';
+  };
   let plan = null;
   const dt = d => { const x = toDateObj(d); return x ? x.getTime() : 0; };
   const fmt = d => { const x = toDateObj(d); return x ? x.toLocaleDateString('id-ID') : '-'; };
