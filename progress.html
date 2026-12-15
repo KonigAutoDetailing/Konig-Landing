@@ -632,6 +632,7 @@
         </div>
         <button class="btn-promo" onclick="openPromo()">🎟️ Kode Referral & Promo</button>
         <button class="btn-promo" style="background:rgba(99,102,241,.15);border-color:rgba(99,102,241,.4);color:#a5b4fc" onclick="openHolidayModal()">🗓️ Kelola Hari Libur</button>
+        <button class="btn-promo" style="background:rgba(14,165,233,.12);border-color:rgba(14,165,233,.4);color:#7dd3fc" onclick="openMergeJobs()">🔗 Gabung Job</button>
         <button class="btn-logout" onclick="adminLogout()">Logout</button>
         <button type="button" id="btnCleanupNames" onclick="cleanupCustomerNames()" style="display:none;margin-top:6px;width:100%;background:transparent;color:#f59e0b;border:1px solid rgba(245,158,11,.4);font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;padding:8px;cursor:pointer">🧹 Cleanup Nama Customer</button>
       </div>
@@ -3291,6 +3292,91 @@ window.sendWelcomeForJob = function(id) {
   const j = (window._allJobs || []).find(x => x.id === id);
   if (!j) return;
   window.openWelcome(j);
+};
+
+
+// ── GABUNG JOB: pindahkan beberapa kode job milik 1 mobil/customer ke 1 kode baru ──
+window.openMergeJobs = function(){
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px';
+  const used = new Set((window._allJobs||[]).map(j => j.id));
+  let max = 0; used.forEach(id => { const m = /^KNG-(\d+)$/.exec(id); if (m) max = Math.max(max, parseInt(m[1], 10)); });
+  const free = []; for (let n = max + 1; free.length < 5; n++) free.push('KNG-' + String(n).padStart(5, '0'));
+  ov.innerHTML = `<div style="background:#1e1e2e;border:1px solid #0ea5e9;border-radius:12px;padding:20px;width:min(460px,100%);max-height:92vh;overflow:auto;color:#e2e8f0;font-family:inherit">
+    <div style="font-weight:700;font-size:1rem;margin-bottom:12px">🔗 Gabung Job ke 1 Kode</div>
+    <label style="font-size:.8rem;color:#94a3b8">Kode lama yang digabung (pisahkan koma)</label>
+    <input id="_mg_src" placeholder="contoh: T8LH4E, HWD3CY" style="width:100%;box-sizing:border-box;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:8px 10px;margin:4px 0 12px;text-transform:uppercase">
+    <label style="font-size:.8rem;color:#94a3b8">Kode QR baru (stiker yang belum terpakai)</label>
+    <input id="_mg_new" placeholder="contoh: ${free[0]}" style="width:100%;box-sizing:border-box;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:8px 10px;margin:4px 0 6px;text-transform:uppercase">
+    <div style="font-size:.75rem;color:#94a3b8;margin-bottom:12px">Kode kosong berikutnya: ${free.map(c => `<a href="#" data-c="${c}" style="color:#7dd3fc;margin-right:8px">${c}</a>`).join('')}<br>Pastikan stikernya benar-benar ada di tangan Anda.</div>
+    <div id="_mg_out" style="font-size:.82rem;line-height:1.5;white-space:pre-wrap;margin-bottom:12px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button id="_mg_cancel" style="background:#334155;color:#e2e8f0;border:none;border-radius:8px;padding:8px 14px;cursor:pointer">Tutup</button>
+      <button id="_mg_check" style="background:#0ea5e9;color:#fff;border:none;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:700">Cek dulu</button>
+      <button id="_mg_go" disabled style="background:#16a34a;color:#fff;border:none;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:700;opacity:.4">Gabungkan & hapus lama</button>
+    </div></div>`;
+  document.body.appendChild(ov);
+  const $ = id => ov.querySelector('#' + id);
+  ov.querySelectorAll('a[data-c]').forEach(a => a.onclick = e => { e.preventDefault(); $('_mg_new').value = a.dataset.c; });
+  $('_mg_cancel').onclick = () => ov.remove();
+  let plan = null;
+  const dt = d => { const x = toDateObj(d); return x ? x.getTime() : 0; };
+  const fmt = d => { const x = toDateObj(d); return x ? x.toLocaleDateString('id-ID') : '-'; };
+  $('_mg_check').onclick = async () => {
+    const out = $('_mg_out'); out.style.color = '#e2e8f0'; out.textContent = 'Memeriksa…'; plan = null;
+    $('_mg_go').disabled = true; $('_mg_go').style.opacity = '.4';
+    try {
+      const { doc, getDoc } = window._fbFns;
+      const src = [...new Set($('_mg_src').value.toUpperCase().split(/[\s,]+/).filter(Boolean))];
+      const target = $('_mg_new').value.trim().toUpperCase();
+      if (src.length < 2) throw new Error('Isi minimal 2 kode lama.');
+      if (!target || target.startsWith('_')) throw new Error('Isi kode QR baru.');
+      if (src.includes(target)) throw new Error('Kode baru tidak boleh sama dengan kode lama.');
+      if ((await getDoc(doc(window._db, 'konig_progress', target))).exists()) throw new Error('Kode ' + target + ' sudah terpakai. Pilih kode lain.');
+      const docs = [];
+      for (const id of src) { const sn = await getDoc(doc(window._db, 'konig_progress', id)); if (!sn.exists()) throw new Error('Kode ' + id + ' tidak ditemukan.'); docs.push({ id, d: sn.data() }); }
+      const isDone = d => (d.doneSteps || []).includes('done') || d.activeStep === 'done';
+      const undone = docs.filter(x => !isDone(x.d));
+      if (undone.length > 1) throw new Error('Ada ' + undone.length + ' job yang belum selesai. Selesaikan atau batalkan dulu sampai tinggal satu.');
+      const main = undone.length ? undone[0] : docs.slice().sort((a, b) => dt(b.d.createdAt) - dt(a.d.createdAt))[0];
+      const others = docs.filter(x => x !== main);
+      const plates = new Set(docs.map(x => String(x.d.plate || '').replace(/\s/g, '').toUpperCase()).filter(Boolean));
+      plan = { main, others, target, docs };
+      out.textContent = docs.map(x => (x === main ? '★ UTAMA  ' : '   riwayat ') + x.id + ' · ' + (x.d.custName || '-') + ' · ' + (x.d.car || '-') + ' ' + (x.d.plate || '') + ' · ' + (x.d.service || '-') + ' · ' + fmt(x.d.createdAt) + ' · ' + (isDone(x.d) ? 'selesai' : 'aktif')).join('\n')
+        + '\n\nHasil: 1 kode baru ' + target + ' berisi job utama + ' + (docs.length - 1) + ' kunjungan riwayat. Kode lama (' + src.join(', ') + ') akan dihapus.'
+        + (plates.size > 1 ? '\n\n⚠️ Plat nomornya berbeda-beda: ' + [...plates].join(', ') + '. Pastikan memang mobil yang sama.' : '');
+      $('_mg_go').disabled = false; $('_mg_go').style.opacity = '1';
+    } catch (e) { out.style.color = '#f87171'; out.textContent = e.message || String(e); }
+  };
+  $('_mg_go').onclick = async () => {
+    if (!plan) return;
+    const out = $('_mg_out'); const btn = $('_mg_go'); btn.disabled = true; btn.style.opacity = '.4';
+    try {
+      const { doc, getDoc, setDoc, deleteDoc, serverTimestamp } = window._fbFns;
+      const { main, others, target } = plan;
+      const asVisit = d => { const v = { service: d.service || '', car: d.car || '', color: d.color || '', plate: d.plate || '', note: d.note || '', custTitle: d.custTitle || '', custName: d.custName || '', wa: d.wa || '', createdAt: d.createdAt || null, doneAt: d.doneAt || null, invoice: d.invoice || null }; if (d.inspection) v.inspection = d.inspection; return v; };
+      let visits = [...(main.d.visits || [])];
+      others.forEach(o => { visits.push(...(o.d.visits || [])); visits.push(asVisit(o.d)); });
+      visits.sort((a, b) => (dt(a.createdAt || a.doneAt)) - (dt(b.createdAt || b.doneAt)));
+      const data = { ...main.d }; delete data.linkedCodes;
+      data.visits = visits; data.updatedAt = serverTimestamp();
+      const vm = new Map(); plan.docs.forEach(x => (x.d.vouchers || []).forEach(v => { if (v && v.code && !vm.has(v.code)) vm.set(v.code, v); }));
+      if (vm.size) data.vouchers = [...vm.values()];
+      ['myReferralCode', 'reviewed', 'reviewReminder'].forEach(k => { if (!data[k]) { const f = plan.docs.find(x => x.d[k]); if (f) data[k] = f.d[k]; } });
+      const tv = plan.docs.flatMap(x => Array.isArray(x.d.trackViews) ? x.d.trackViews : []); if (tv.length) data.trackViews = tv;
+      out.style.color = '#e2e8f0'; out.textContent = 'Menyimpan kode baru…';
+      await setDoc(doc(window._db, 'konig_progress', target), data);
+      const chk = await getDoc(doc(window._db, 'konig_progress', target));
+      if (!chk.exists() || (chk.data().visits || []).length !== visits.length) throw new Error('Verifikasi kode baru gagal. Kode lama belum dihapus.');
+      out.textContent = 'Kode ' + target + ' tersimpan dan terverifikasi. Menunggu konfirmasi hapus kode lama…';
+      if (!(await verifyAdmin('menghapus kode lama (' + plan.docs.map(x => x.id).join(', ') + ')'))) {
+        out.textContent = 'Kode ' + target + ' sudah dibuat, tapi penghapusan kode lama dibatalkan. Kode lama masih ada.'; loadJobs(); return;
+      }
+      for (const x of plan.docs) await deleteDoc(doc(window._db, 'konig_progress', x.id));
+      out.style.color = '#4ade80'; out.textContent = '✅ Selesai. Semua riwayat sekarang ada di ' + target + '. Kode lama sudah dihapus. Tempel stiker QR ' + target + ' di mobilnya.';
+      loadJobs();
+    } catch (e) { out.style.color = '#f87171'; out.textContent = 'Gagal: ' + (e.message || e); }
+  };
 };
 
 window.rescheduleJob = async function(id) {
