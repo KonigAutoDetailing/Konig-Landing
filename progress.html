@@ -2890,7 +2890,16 @@ function washReminders(jobs, today){
     const stage = eligibleStages.pop();
     if (!stage || sent[String(stage)]) return;
     // Stage 30 dan seterusnya selalu menyertakan voucher: pakai voucher lama yang belum terpakai, kalau tidak ada diterbitkan baru
-    const giveVoucher = stage >= 30;
+    let giveVoucher = false;
+    if (stage >= 30) {
+      const wv = jobVouchers(c.j).filter(v => String(v.source||'').startsWith('wash-reminder-'));
+      if (!wv.length || wv.some(v => !v.used)) giveVoucher = true; // belum pernah / masih ada yang belum dipakai → pakai kode yang sama
+      else {
+        // semua sudah dipakai → voucher baru hanya setelah 1 bulan sejak voucher terakhir dipakai
+        const lastUsed = wv.map(v => v.usedAt || '').sort().pop();
+        giveVoucher = !lastUsed || dayDiff(lastUsed, today) >= 30;
+      }
+    }
     due.push({ j: c.j, stage, age, visits: c.visits, giveVoucher });
   });
   return due.sort((a, b) => b.age - a.age);
@@ -2971,7 +2980,7 @@ async function renderWashSection(list, due, today){
     if (r.giveVoucher) {
       const badge = document.createElement('div');
       badge.style.cssText = 'font-size:12px;color:#f59e0b;margin-bottom:8px';
-      const existing = (j.vouchers||[]).some(v => String(v.source||'').startsWith('wash-reminder-') && !v.used);
+      const existing = jobVouchers(j).some(v => String(v.source||'').startsWith('wash-reminder-') && !v.used);
       badge.textContent = existing ? '🎟 Voucher diskon 15% sudah diterbitkan — cek kode di bawah.' : '🎟 Akan diterbitkan voucher diskon 15% Premium Wash saat kirim/lewati.';
       box.appendChild(head); box.appendChild(badge);
     } else {
@@ -2980,7 +2989,7 @@ async function renderWashSection(list, due, today){
     const ta = document.createElement('textarea'); ta.rows = r.giveVoucher ? 8 : 6;
     ta.style.cssText = 'width:100%;background:var(--dark);color:var(--text);border:1px solid var(--border);padding:10px;font:14px/1.5 Barlow,sans-serif;resize:vertical';
     if (r.giveVoucher) {
-      const exv = (j.vouchers||[]).find(v => String(v.source||'').startsWith('wash-reminder-') && !v.used);
+      const exv = jobVouchers(j).find(v => String(v.source||'').startsWith('wash-reminder-') && !v.used);
       if (exv) {
         r.voucherCode = exv.code;
       } else {
