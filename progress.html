@@ -4361,7 +4361,18 @@ async function loadPromos(){
 }
 async function savePromos(){ const { doc, setDoc } = window._fbFns; await setDoc(doc(window._db, 'konig_progress', '_config'), { promos: window._promos }, { merge: true }); }
 function promoBenefit(p){ return p.type === 'referral' ? 'Diskon 10% coating (referral)' : p.type === 'percent' ? 'Diskon ' + p.value + '%' : p.type === 'amount' ? 'Potongan Rp ' + Number(p.value).toLocaleString('id-ID') : 'Gratis ' + p.service; }
-function findPromo(code){ code = String(code||'').trim().toUpperCase(); return (window._promos||[]).find(p => p.code === code) || null; }
+function findPromo(code){
+  code = String(code||'').trim().toUpperCase();
+  let p = (window._promos||[]).find(x => x.code === code) || null;
+  if (p || !/^REF-/.test(code)) return p;
+  // Kode referral milik customer (dibuat di halaman tracking, field myReferralCode) → daftarkan otomatis sebagai kode referral
+  const rj = (window._allJobs||[]).find(j => String(j.myReferralCode||'').toUpperCase() === code);
+  if (!rj) return null;
+  p = { code, owner: rj.custName ? titleCase(rj.custName) : (rj.plate || ''), type: 'referral', value: 10, refJobId: rj.id, max: 0, active: true, uses: [], createdAt: todayWIB(), auto: true };
+  window._promos = (window._promos||[]).concat([p]);
+  savePromos().catch(() => {});
+  return p;
+}
 function promoUsable(p){ return p && p.active !== false && (!p.max || (p.uses||[]).length < p.max); }
 window.promoTypeChanged = function(){
   const t = document.getElementById('pType').value;
