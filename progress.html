@@ -3295,9 +3295,9 @@ window.sendWelcomeForJob = function(id) {
 window.openMergeJobs = function(){
   const ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px';
-  const used = new Set((window._allJobs||[]).map(j => j.id));
+  const used = new Set((window._allJobs||[]).flatMap(j => [String(j.id).toUpperCase(), ...(j.code ? [String(j.code).trim().toUpperCase()] : [])]));
   let max = 0; used.forEach(id => { const m = /^KNG-(\d+)$/.exec(id); if (m) max = Math.max(max, parseInt(m[1], 10)); });
-  const free = []; for (let n = max + 1; free.length < 5; n++) free.push('KNG-' + String(n).padStart(5, '0'));
+  const free = []; for (let n = 1; n <= max + 40 && free.length < 8; n++) { const c = 'KNG-' + String(n).padStart(5, '0'); if (!used.has(c)) free.push(c); }
   ov.innerHTML = `<div style="background:#1e1e2e;border:1px solid #0ea5e9;border-radius:12px;padding:20px;width:min(460px,100%);max-height:92vh;overflow:auto;color:#e2e8f0;font-family:inherit">
     <div style="font-weight:700;font-size:1rem;margin-bottom:12px">🔗 Gabung Job ke 1 Kode</div>
     <label style="font-size:.8rem;color:#94a3b8">Kode lama yang digabung (pisahkan koma)</label>
@@ -3339,9 +3339,10 @@ window.openMergeJobs = function(){
       const { doc, getDoc } = window._fbFns;
       const src = [...new Set($('_mg_src').value.toUpperCase().split(/[\s,]+/).filter(Boolean))];
       const target = $('_mg_new').value.trim().toUpperCase();
-      if (src.length < 2) throw new Error('Isi minimal 2 kode lama.');
+      if (src.length < 1) throw new Error('Isi kode lama.');
       if (!target || target.startsWith('_')) throw new Error('Isi kode QR baru.');
       const keepTarget = src.includes(target);
+      if (src.length === 1 && keepTarget && !$('_mg_wa').value.replace(/[^0-9]/g, '')) throw new Error('Cuma 1 kode dan tidak ada yang diubah. Isi kode lama lain untuk digabung, atau isi Nomor WA seragam, atau pilih kode QR baru yang berbeda.');
       if (!keepTarget && (await getDoc(doc(window._db, 'konig_progress', target))).exists()) throw new Error('Kode ' + target + ' sudah terpakai. Pilih kode lain, atau masukkan kode itu juga di kolom kode lama kalau memang mau dijadikan kode final.');
       const docs = [];
       for (const id of src) { const sn = await getDoc(doc(window._db, 'konig_progress', id)); if (!sn.exists()) throw new Error('Kode ' + id + ' tidak ditemukan.'); docs.push({ id, d: sn.data() }); }
