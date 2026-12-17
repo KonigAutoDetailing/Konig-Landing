@@ -4455,14 +4455,10 @@ function applyPromoToInvoice(p){
       alert('Kode referral hanya berlaku untuk layanan coating (Graphene Coating, dll).\nTidak berlaku untuk Car Wash, Express Polish, atau Premium Polish.');
       return;
     }
-    // Jika ada autoPromo (diskon periode) untuk layanan ini, tambahkan +10%
-    const ap = invJob && window._autoPromo ? (window._autoPromo[invJob.service] || 0) : 0;
-    const totalDisc = ap ? (ap + 10) : 10;
-    document.getElementById('invDiskon').value = totalDisc + '%';
+    // Referral selalu 10% flat (tidak ditambah diskon periode)
+    document.getElementById('invDiskon').value = '10%';
     const k = document.getElementById('invKet');
-    if (!k.value) k.value = ap
-      ? 'Kode referral ' + p.code + ': diskon ' + ap + '% (periode) + 10% (referral) = ' + totalDisc + '%'
-      : 'Kode referral ' + p.code + ': diskon 10% coating';
+    k.value = 'Kode referral ' + p.code + ': diskon 10% coating';
     window._invPromo = p.code;
     invCalc();
     return;
