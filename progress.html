@@ -2571,7 +2571,7 @@ function jobCardHtml(j) {
           <button class="btn-sm btn-qr" onclick="showQR('${canonCode}', '${j.car || ''}', '${j.wa||''}')">📱 QR / Link</button>
           <a class="btn-sm btn-inspect" href="/inspection?code=${j.id}" target="_blank">🔍 Inspeksi</a>
           <button class="btn-sm" style="background:#128C7E;color:#fff" onclick="sendWelcomeForJob('${j.id}')">💬 WA Welcome</button>
-          ${!isDone ? `<button class="btn-sm" style="background:#25D366;color:#fff" onclick="window.openWaUpdate('${j.id}')">📲 Update WA</button>` : ''}
+          ${!isDone && !(j.dp && !j.checkedInAt) ? `<button class="btn-sm" style="background:#25D366;color:#fff" onclick="window.openWaUpdate('${j.id}')">📲 Update WA</button>` : ''}
           ${!j.checkedInAt ? `<button class="btn-sm" style="background:#0ea5e9;color:#fff" onclick="rescheduleJob('${j.id}')">📅 Ganti Jadwal</button>` : ''}
           ${j.dp && !j.checkedInAt ? `<button class="btn-sm" style="background:#7c3aed;color:#fff;font-weight:700" onclick="confirmCheckin('${j.id}')">🚗 Konfirmasi Check-in</button>` : ''}
           ${isDone ? (j.invoice ? (() => { const pay = j.invoice.pay; const invUrl = pay === 'dp' ? `/invoice?code=${j.id}&dp=1&a=1` : pay === 'pelunasan' ? `/invoice?code=${j.id}&pel=1&a=1` : `/invoice?code=${j.id}&a=1`; return `<a class="btn-sm btn-inv" href="${invUrl}" target="_blank">📄 Invoice</a><button class="btn-sm btn-inv" onclick="openInvoiceFor('${j.id}')">✏️ Edit Invoice</button>`; })() : `<button class="btn-sm btn-inv" onclick="openInvoiceFor('${j.id}')">📄 Buat Invoice</button>`) : (j.dp && !j.invoice ? `${j.dpPaid ? `<span class="lock-note" style="color:#4ade80">✅ DP Lunas</span>` : `<button class="btn-sm" style="background:#15803d;color:#fff" onclick="confirmDpPaid('${j.id}')">✅ DP Diterima</button>`}<button class="btn-sm btn-inv" onclick="openInvoiceFor('${j.id}','dp')">💰 Buat Tagihan DP</button>` : (j.invoice && j.invoice.pay === 'dp' ? `<a class="btn-sm btn-inv" href="/invoice?code=${j.id}&dp=1&a=1" target="_blank">📄 Tagihan DP</a><button class="btn-sm btn-inv" onclick="openInvoiceFor('${j.id}')">✏️ Edit Invoice DP</button>` : (j.invoice && j.invoice.pay === 'pelunasan' ? `<a class="btn-sm btn-inv" href="/invoice?code=${j.id}&pel=1&a=1" target="_blank">📄 Tagihan Pelunasan</a><button class="btn-sm btn-inv" onclick="openInvoiceFor('${j.id}')">✏️ Edit</button>` : `<button class="btn-sm btn-inv" onclick="openInvoiceFor('${j.id}')">💰 Invoice DP</button><button class="btn-sm" style="background:#15803d;color:#fff" onclick="openInvoiceFullPaid('${j.id}')">💳 Bayar Penuh</button>`)))}
@@ -2889,21 +2889,8 @@ function washReminders(jobs, today){
     const eligibleStages = WASH_STAGES.filter(x => x <= age);
     const stage = eligibleStages.pop();
     if (!stage || sent[String(stage)]) return;
-    // Stage 30 selalu kasih voucher
-    // Stage berikutnya (60, 90, ...) kasih voucher kalau voucher stage sebelumnya sudah dipakai
-    let giveVoucher = false;
-    const src = 'wash-reminder-' + stage;
-    if (stage === 30) {
-      giveVoucher = true;
-    } else {
-      // Cek apakah ada voucher dari stage sebelumnya yang sudah dipakai
-      const lastUsed = lastUsedWashVoucherSource(c.j);
-      if (lastUsed) {
-        const lastStage = parseInt(lastUsed.replace('wash-reminder-',''),10)||0;
-        // Stage sebelumnya sudah dipakai & belum pernah issue voucher untuk stage ini
-        if (lastStage < stage && !hasAnyWashDiscountVoucher(c.j, src)) giveVoucher = true;
-      }
-    }
+    // Stage 30 dan seterusnya selalu menyertakan voucher: pakai voucher lama yang belum terpakai, kalau tidak ada diterbitkan baru
+    const giveVoucher = stage >= 30;
     due.push({ j: c.j, stage, age, visits: c.visits, giveVoucher });
   });
   return due.sort((a, b) => b.age - a.age);
@@ -2984,7 +2971,7 @@ async function renderWashSection(list, due, today){
     if (r.giveVoucher) {
       const badge = document.createElement('div');
       badge.style.cssText = 'font-size:12px;color:#f59e0b;margin-bottom:8px';
-      const existing = hasUnusedWashDiscountVoucher(j, vSrc);
+      const existing = (j.vouchers||[]).some(v => String(v.source||'').startsWith('wash-reminder-') && !v.used);
       badge.textContent = existing ? '🎟 Voucher diskon 15% sudah diterbitkan — cek kode di bawah.' : '🎟 Akan diterbitkan voucher diskon 15% Premium Wash saat kirim/lewati.';
       box.appendChild(head); box.appendChild(badge);
     } else {
@@ -2993,7 +2980,7 @@ async function renderWashSection(list, due, today){
     const ta = document.createElement('textarea'); ta.rows = r.giveVoucher ? 8 : 6;
     ta.style.cssText = 'width:100%;background:var(--dark);color:var(--text);border:1px solid var(--border);padding:10px;font:14px/1.5 Barlow,sans-serif;resize:vertical';
     if (r.giveVoucher) {
-      const exv = (j.vouchers||[]).find(v => v.source === vSrc && !v.used);
+      const exv = (j.vouchers||[]).find(v => String(v.source||'').startsWith('wash-reminder-') && !v.used);
       if (exv) {
         r.voucherCode = exv.code;
       } else {
@@ -3504,8 +3491,12 @@ window.openWaUpdate = async function(onlyId){
     if(j.lastWaUpdate === today) return; // sudah dikirim / dihapus dari daftar hari ini
     if(done){ if((tsDay(j.doneAt) || tsDay(j.updatedAt)) === today) jobs.push(j); return; }
     if(autoWashDone(j)) return;
+    // Belum konfirmasi check-in (DP) → belum ada update; hitungan hari dimulai dari check-in
+    if(j.dp && !j.checkedInAt) return;
     // Coating: update hari ke-7 (sekalian reminder boleh dicuci); semua lainnya: 3 hari
-    const base = j.lastWaUpdate || tsDay(j.createdAt);
+    const ci = j.checkedInAt ? tsDay(j.checkedInAt) : '';
+    const lw = j.lastWaUpdate || '';
+    const base = (lw && ci) ? (lw > ci ? lw : ci) : (lw || ci || tsDay(j.createdAt));
     const interval = isCoatingJob(j.service) ? 7 : 3;
     if (base && dayDiff(base, today) >= interval) jobs.push(j); });
   list.textContent = '';
