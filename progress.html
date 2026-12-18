@@ -2920,7 +2920,7 @@ function washMessage(r){
   if (r.j.myReferralCode) {
     msg += '\n\nOmong-omong, KONIG juga punya program referral — kalau Anda punya rekan yang ingin menggunakan layanan coating kami, bagikan kode *' + r.j.myReferralCode + '* kepada mereka. Mereka mendapat *diskon 10%* untuk layanan coating pertamanya, dan Anda mendapat *Free Premium Wash* setelah kunjungan mereka selesai.';
   }
-  return msg + '\n\nSalam,\nKONIG Auto Detailing';
+  return msg + STOP_NOTE + '\n\nSalam,\nKONIG Auto Detailing';
 }
 function makeVoucherCode(prefix){
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -3016,7 +3016,7 @@ async function renderWashSection(list, due, today){
     skip.onclick = async () => {
       markWashReminder(j, r.stage, today); done('dilewati');
     };
-    row.appendChild(btn); row.appendChild(skip);
+    row.appendChild(btn); row.appendChild(skip); addOptOut(row, j, box, head);
     box.appendChild(ta); box.appendChild(row);
     list.appendChild(box);
   }
@@ -3051,7 +3051,7 @@ function coatingWashMessage(r){
   if (j.myReferralCode) {
     msg += 'Omong-omong, kalau Anda punya rekan yang ingin layanan coating, bagikan kode *' + j.myReferralCode + '* kepada mereka. Mereka mendapat *diskon 10%* untuk layanan coating pertamanya di KONIG, dan Anda mendapat *Free Premium Wash*.\n\n';
   }
-  return msg + 'Salam,\nKONIG Auto Detailing';
+  return msg + STOP_NOTE.trimStart() + '\n\nSalam,\nKONIG Auto Detailing';
 }
 function renderCoatWashSection(list, due, today){
   const h = document.createElement('div');
@@ -3085,7 +3085,7 @@ function renderCoatWashSection(list, due, today){
     }
     const skip = document.createElement('button'); skip.className = 'btn-sm'; skip.textContent = 'Lewati';
     skip.onclick = () => mark('dilewati');
-    row.appendChild(btn); row.appendChild(skip);
+    row.appendChild(btn); row.appendChild(skip); addOptOut(row, j, box, head);
     box.appendChild(head); box.appendChild(ta); box.appendChild(row);
     list.appendChild(box);
   });
@@ -3118,17 +3118,15 @@ function coatingMaintenanceMessage(r){
   const mobil = namaKendaraan(j);
   const bulan = Math.round(r.age / 30);
   const fm = jobVouchers(j).filter(v => !v.used && /Maintenance/i.test(v.service||''));
-  let msg = sapaGreet(j) + ',\n\nSudah sekitar ' + bulan + ' bulan sejak ' + mobil + ' di-coating di KONIG Auto Detailing. Pada usia ini, coating mulai memerlukan perawatan agar proteksinya tetap optimal.\n\nKami mengundang Anda untuk membawa kembali kendaraan ke KONIG untuk *Coating Maintenance* — kami akan inspeksi kondisi coating, bersihkan kontaminan, dan lakukan top-up jika diperlukan, agar coating tetap bekerja maksimal melindungi cat mobil Anda.\n\n';
+  let msg = sapaGreet(j) + ',\n\nIni sekadar pengingat ramah dari KONIG Auto Detailing: sudah sekitar ' + bulan + ' bulan sejak ' + mobil + ' di-coating.\n\nUntuk menjaga proteksi dan kilap coating tetap optimal, perawatan *Coating Maintenance* kami rekomendasikan sekitar setiap 6 bulan sekali. Ini tidak diwajibkan, hanya saran dari kami agar hasilnya lebih tahan lama.\n\n';
   if (fm.length) {
     const v = fm[0];
     msg += 'Anda memiliki voucher *Free ' + v.service + '* (kode ' + v.code + ') yang bisa dipakai untuk kunjungan maintenance ini, sehingga tidak ada biaya yang perlu dibayarkan.\n\n';
-  } else {
-    msg += '*Biaya Maintenance: Rp 1.000.000/kunjungan*\n\n';
   }
   if (j.myReferralCode) {
     msg += 'Kalau Anda punya rekan yang ingin menggunakan layanan coating KONIG, bagikan kode *' + j.myReferralCode + '* kepada mereka — mereka mendapat *diskon 10%* untuk layanan coating pertamanya, dan Anda mendapat *Free Premium Wash*.\n\n';
   }
-  return msg + 'Silakan balas pesan ini untuk menjadwalkan kedatangan.\n\nSalam,\nKONIG Auto Detailing';
+  return msg + 'Kapan pun Anda siap, silakan balas pesan ini dan kami akan siapkan slotnya.' + STOP_NOTE + '\n\nSalam,\nKONIG Auto Detailing';
 }
 function renderCoatMainSection(list, due, today){
   const h = document.createElement('div');
@@ -3158,13 +3156,30 @@ function renderCoatMainSection(list, due, today){
     const skip = document.createElement('button');
     skip.className = 'btn-sm'; skip.style.cssText = 'background:var(--border);color:var(--text)';
     skip.textContent = 'Lewati'; skip.onclick = () => mark('dilewati');
-    row.appendChild(btn); row.appendChild(skip);
+    row.appendChild(btn); row.appendChild(skip); addOptOut(row, j, box, head);
     box.appendChild(head); box.appendChild(ta); box.appendChild(row);
     list.appendChild(box);
   });
 }
 
 // ── REMINDER REVIEW GOOGLE (1x per customer, 3–14 hari setelah selesai) ──
+// Opt-out: customer minta tidak dihubungi lagi untuk reminder (cuci, maintenance, review) — hormati privasi
+const STOP_NOTE = '\n\n_Jika Anda tidak ingin menerima pengingat seperti ini lagi, cukup balas "STOP" dan kami tidak akan menghubungi Anda untuk pengingat._';
+function optOutKeys(jobs){ return new Set(jobs.filter(j => j.noReminders).map(custKey).filter(Boolean)); }
+function addOptOut(row, j, box, head){
+  const b = document.createElement('button'); b.className = 'btn-sm'; b.style.cssText = 'background:#7f1d1d;color:#fecaca;border:none'; b.textContent = '🚫 Berhenti hubungi';
+  b.title = 'Customer minta tidak dihubungi lagi untuk reminder';
+  b.onclick = async () => {
+    if (!confirm('Customer ini tidak akan dimasukkan lagi ke reminder cuci, maintenance, dan review. Lanjut?')) return;
+    try {
+      const { doc, updateDoc } = window._fbFns; const k = custKey(j);
+      const same = (window._allJobs || []).filter(x => custKey(x) === k); if (!same.some(x => x.id === j.id)) same.push(j);
+      for (const x of same) { await updateDoc(doc(window._db, 'konig_progress', x.id), { noReminders: true }); x.noReminders = true; }
+      box.style.opacity = '.4'; head.textContent += '  🚫 tidak dihubungi lagi'; row.remove();
+    } catch (e) { alert('Gagal menyimpan: ' + (e.message || e)); }
+  };
+  row.appendChild(b);
+}
 function custKey(j){ return waNumber(j.wa) || String(j.plate||'').replace(/\s+/g,'').toUpperCase(); }
 function reviewReminders(jobs, today){
   const asked = new Set(), latest = {};
@@ -3225,7 +3240,7 @@ function renderReviewSection(list, due, today){
     rev.onclick = () => mark({ reviewed: true, reviewReminder: today }, 'sudah review');
     const skip = document.createElement('button'); skip.className = 'btn-sm'; skip.textContent = 'Lewati';
     skip.onclick = () => mark({ reviewReminder: today }, 'dilewati');
-    row.appendChild(btn); row.appendChild(rev); row.appendChild(skip);
+    row.appendChild(btn); row.appendChild(rev); row.appendChild(skip); addOptOut(row, j, box, head);
     box.appendChild(head); box.appendChild(ta); box.appendChild(row);
     list.appendChild(box);
   });
@@ -3384,7 +3399,7 @@ window.openMergeJobs = function(){
       data.visits = visits; data.updatedAt = serverTimestamp();
       const vm = new Map(); plan.docs.forEach(x => (x.d.vouchers || []).forEach(v => { if (v && v.code && !vm.has(v.code)) vm.set(v.code, v); }));
       if (vm.size) data.vouchers = [...vm.values()];
-      ['myReferralCode', 'reviewed', 'reviewReminder'].forEach(k => { if (!data[k]) { const f = plan.docs.find(x => x.d[k]); if (f) data[k] = f.d[k]; } });
+      ['myReferralCode', 'reviewed', 'reviewReminder', 'noReminders'].forEach(k => { if (!data[k]) { const f = plan.docs.find(x => x.d[k]); if (f) data[k] = f.d[k]; } });
       const tv = plan.docs.flatMap(x => Array.isArray(x.d.trackViews) ? x.d.trackViews : []); if (tv.length) data.trackViews = tv;
       out.style.color = '#e2e8f0'; out.textContent = 'Menyimpan kode baru…';
       await setDoc(doc(window._db, 'konig_progress', target), data);
@@ -3514,10 +3529,11 @@ window.openWaUpdate = async function(onlyId){
     const interval = isCoatingJob(j.service) ? 7 : 3;
     if (base && dayDiff(base, today) >= interval) jobs.push(j); });
   list.textContent = '';
-  const washDue = onlyId ? [] : washReminders(allJobs, today);
-  const reviewDue = onlyId ? [] : reviewReminders(allJobs, today);
-  const coatDue = onlyId ? [] : coatingWashReminders(allJobs, today);
-  const coatMainDue = onlyId ? [] : coatingMaintenanceReminders(allJobs, today);
+  const _oo = optOutKeys(allJobs), _ok = r => !_oo.has(custKey(r.j));
+  const washDue = onlyId ? [] : washReminders(allJobs, today).filter(_ok);
+  const reviewDue = onlyId ? [] : reviewReminders(allJobs, today).filter(_ok);
+  const coatDue = onlyId ? [] : coatingWashReminders(allJobs, today).filter(_ok);
+  const coatMainDue = onlyId ? [] : coatingMaintenanceReminders(allJobs, today).filter(_ok);
   if(!jobs.length){ list.innerHTML = '<div class="empty-state">Tidak ada update progres yang perlu dikirim hari ini.</div>'; if(!onlyId){ renderCoatWashSection(list, coatDue, today); renderCoatMainSection(list, coatMainDue, today); renderWashSection(list, washDue, today); renderReviewSection(list, reviewDue, today); } return; }
   jobs.forEach(j => {
     const sent = j.lastWaUpdate === today;
